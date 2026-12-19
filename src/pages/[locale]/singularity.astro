@@ -1,0 +1,26 @@
+---
+import RootLayout from "../../layouts/RootLayout.astro";
+import SingularityDashboard from "../../components/singularity/SingularityDashboard.astro";
+import { assertLocale } from "../../i18n/config";
+import { localizedAlternates } from "../../i18n/seo";
+import { UI_COPY } from "../../features/singularity/ui-copy";
+
+export const prerender = true;
+
+export function getStaticPaths() {
+  return [{ params: { locale: "zh" } }, { params: { locale: "en" } }];
+}
+
+const locale = assertLocale(Astro.params.locale);
+const copy = UI_COPY[locale];
+---
+
+<RootLayout
+  title={copy.pageTitle}
+  description={copy.pageDescription}
+  locale={locale}
+  alternates={localizedAlternates("/singularity")}
+  switchPath="/singularity"
+>
+  <SingularityDashboard locale={locale} />
+</RootLayout>

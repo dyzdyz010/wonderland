@@ -16,9 +16,9 @@ const m = t(locale);
 const nextLocale = otherLocale(locale);
 ---
 
-<header class="header mb-12">
+<header class="header mb-8 md:mb-12">
   <nav>
-    <h2 class="logo @lg:block @3xs:hidden">
+    <h2 class="logo @lg:block md:hidden block">
       <a href={withLocale(locale, "/")} class="hover:text-[var(--color-default-hover)]"
         >{SITE_TITLE}</a
       >
@@ -28,6 +28,7 @@ const nextLocale = otherLocale(locale);
       <HeaderLink href={withLocale(locale, "/article")}>{m.nav.posts}</HeaderLink>
       <HeaderLink href={withLocale(locale, "/archive")}>{m.nav.archive}</HeaderLink>
       <HeaderLink href={withLocale(locale, "/tag")}>{m.nav.tags}</HeaderLink>
+      <HeaderLink href={withLocale(locale, "/singularity")}>{m.nav.singularity}</HeaderLink>
       <HeaderLink href={withLocale(locale, "/about")}>{m.nav.about}</HeaderLink>
     </div>
     <div class="social-links">

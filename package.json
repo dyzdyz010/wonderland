@@ -36,11 +36,13 @@
     "astro": "^5.13.2",
     "astro-icon": "^1.1.5",
     "astro-typst": "^0.11.2",
+    "d3": "^7.9.2",
     "drizzle-orm": "^0.44.5",
     "tailwindcss": "^4.1.12",
     "wrangler": "^4.33.1"
   },
   "devDependencies": {
-    "@iconify-json/mdi": "^1.2.3"
+    "@iconify-json/mdi": "^1.2.3",
+    "@types/d3": "^7.4.3"
   }
 }

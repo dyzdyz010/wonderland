@@ -3,7 +3,7 @@ import type { Locale } from "./config";
 export const messages = {
   zh: {
     siteDescription: "dyzdyz010 的个人博客。",
-    nav: { home: "首页", posts: "文章", archive: "归档", tags: "标签", about: "关于" },
+    nav: { home: "首页", posts: "文章", archive: "归档", tags: "标签", singularity: "奇点", about: "关于" },
     pages: {
       postsTitle: "文章",
       recentPostsTitle: "近期文章",
@@ -25,7 +25,7 @@ export const messages = {
   },
   en: {
     siteDescription: "Personal blog of dyzdyz010.",
-    nav: { home: "Home", posts: "Posts", archive: "Archive", tags: "Tags", about: "About" },
+    nav: { home: "Home", posts: "Posts", archive: "Archive", tags: "Tags", singularity: "Singularity", about: "About" },
     pages: {
       postsTitle: "Posts",
       recentPostsTitle: "Recent Posts",

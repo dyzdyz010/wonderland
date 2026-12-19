@@ -1,0 +1,372 @@
+---
+import { type Locale, withLocale } from "../../i18n/config";
+import {
+  BASELINE_DATE,
+  BASELINE_RAW,
+  BASELINE_TELEMETRY,
+  INDICATORS,
+  PILLARS,
+} from "../../features/singularity/data";
+import {
+  classify2DRegime,
+  DEFAULT_ELASTICITY,
+  evaluateDynamics,
+  evaluateSnapshot,
+} from "../../features/singularity/model";
+import { REGIME_LABELS } from "../../features/singularity/ui-copy";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const state = evaluateSnapshot(BASELINE_RAW, INDICATORS, PILLARS, DEFAULT_ELASTICITY);
+const dyn = evaluateDynamics(BASELINE_TELEMETRY);
+const regime = classify2DRegime(state, dyn, BASELINE_RAW);
+
+const cogShort = REGIME_LABELS[regime.cog][locale].short;
+const physShort = REGIME_LABELS[regime.phys][locale].short;
+
+// Mini 6-stave barrel glyph geometry (zero-JS pure SVG with wider stave spacing & waterline halo)
+const glyphW = 54;
+const glyphH = 24;
+const staveHeights = PILLARS.map((p) => ({
+  id: p.id,
+  track: p.track,
+  score: state.pillars[p.id] ?? 0,
+}));
+const waterlineY = glyphH - 1.5 - (state.sGlobal / 100) * (glyphH - 3.5);
+
+const text =
+  locale === "zh"
+    ? {
+        label: "AI 奇点监测",
+        readiness: "木桶水位",
+        cog: "认知",
+        phys: "物理",
+        gain: "递归增益",
+        cta: "深度拆解",
+        aria: `AI 奇点监测：当前相态 ${regime.code}，综合水位 ${state.sGlobal.toFixed(1)}/100（认知 ${state.sCog.toFixed(1)}，物理 ${state.sPhys.toFixed(1)}），点击查看完整分析`,
+      }
+    : {
+        label: "AI Singularity",
+        readiness: "Waterline",
+        cog: "Cog",
+        phys: "Phys",
+        gain: "RSI Gain",
+        cta: "Deep Dive",
+        aria: `AI Singularity Monitor: Regime ${regime.code}, Waterline ${state.sGlobal.toFixed(1)}/100 (Cog ${state.sCog.toFixed(1)}, Phys ${state.sPhys.toFixed(1)}). Open full analysis.`,
+      };
+---
+
+<a
+  href={withLocale(locale, "/singularity")}
+  class="shs-strip"
+  aria-label={text.aria}
+  title={`${text.label} · ${BASELINE_DATE} (${text.cog} ${state.sCog.toFixed(1)} · ${text.phys} ${state.sPhys.toFixed(1)})`}
+>
+  <div class="shs-left">
+    <svg
+      viewBox={`0 0 ${glyphW} ${glyphH}`}
+      width={glyphW}
+      height={glyphH}
+      class="shs-barrel-glyph"
+      aria-hidden="true"
+    >
+      <rect
+        x="0.5"
+        y={waterlineY.toFixed(1)}
+        width={glyphW - 1}
+        height={(glyphH - 0.5 - waterlineY).toFixed(1)}
+        rx="2"
+        class="shs-glyph-water"
+      />
+      {
+        staveHeights.map((st, idx) => {
+          const barW = 5.4;
+          const groupOffset = idx >= 3 ? 2.4 : 0;
+          const x = 2.2 + idx * 8.1 + groupOffset;
+          const h = Math.max(2, (st.score / 100) * (glyphH - 3.5));
+          const y = glyphH - 1.5 - h;
+          return (
+            <>
+              <rect
+                x={x.toFixed(1)}
+                y="1.5"
+                width={barW}
+                height={(glyphH - 3).toFixed(1)}
+                rx="1.3"
+                class="shs-glyph-track"
+              />
+              <rect
+                x={x.toFixed(1)}
+                y={y.toFixed(1)}
+                width={barW}
+                height={h.toFixed(1)}
+                rx="1.3"
+                class:list={["shs-glyph-bar", st.track === "cog" ? "is-cog" : "is-phys"]}
+              />
+            </>
+          );
+        })
+      }
+      <line
+        x1="0"
+        x2={glyphW}
+        y1={waterlineY.toFixed(1)}
+        y2={waterlineY.toFixed(1)}
+        class="shs-glyph-line-halo"
+      />
+      <line
+        x1="0"
+        x2={glyphW}
+        y1={waterlineY.toFixed(1)}
+        y2={waterlineY.toFixed(1)}
+        class="shs-glyph-line"
+      />
+    </svg>
+
+    <span class="shs-title">{text.label}</span>
+    <span class="shs-regime shs-num">{regime.code}</span>
+    <span class="shs-phase">{cogShort} · {physShort}</span>
+  </div>
+
+  <span class="shs-divider" aria-hidden="true"></span>
+
+  <div class="shs-metrics">
+    <span class="shs-metric">
+      <span class="shs-k">{text.readiness}</span>
+      <strong class="shs-v shs-v-accent shs-num">{state.sGlobal.toFixed(1)}</strong><span class="shs-denom shs-num">/100</span>
+      <span class="shs-split shs-num">
+        ({text.cog} {state.sCog.toFixed(1)} · {text.phys} {state.sPhys.toFixed(1)})
+      </span>
+    </span>
+    <span class="shs-divider" aria-hidden="true"></span>
+    <span class="shs-metric">
+      <span class="shs-k">{text.gain}</span>
+      <span class="shs-sym">G<sub>AI</sub></span>
+      <strong class="shs-v shs-num">{dyn.gAi.toFixed(2)}</strong><span class="shs-denom shs-num">/1.00</span>
+    </span>
+  </div>
+
+  <div class="shs-cta">
+    <span>{text.cta}</span>
+    <span class="shs-arrow" aria-hidden="true">→</span>
+  </div>
+</a>
+
+<style>
+  .shs-strip {
+    --shs-accent: var(--color-accent);
+    --shs-cog: #3b6ef6;
+    --shs-phys: #d97706;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.7rem 1.05rem;
+    flex-wrap: wrap;
+    padding: 0.85rem 1.35rem;
+    margin-bottom: 2.15rem;
+    border-radius: 16px;
+    border: 1px solid var(--color-glass-border);
+    background-color: color-mix(in oklab, var(--color-article) 90%, var(--color-glass));
+    box-shadow:
+      0 22px 36px -28px var(--color-shadow),
+      inset 0 0 16px var(--color-glow);
+    backdrop-filter: blur(10px);
+    text-decoration: none;
+    text-align: left;
+    color: var(--color-default);
+    transition:
+      border-color 160ms ease,
+      transform 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  :global(html.dark) .shs-strip {
+    --shs-cog: #7aa2ff;
+    --shs-phys: #f59e0b;
+  }
+
+  :global(:root.dark[data-color-preset="ocean"]) .shs-strip {
+    --shs-accent: #5b8cff;
+    --shs-cog: #2dd4bf;
+    --shs-phys: #fbbf24;
+  }
+
+  .shs-strip:hover {
+    border-color: color-mix(in oklab, var(--shs-accent) 55%, var(--color-glass-border));
+    transform: translateY(-1px);
+  }
+
+  .shs-num {
+    font-family: var(--vp-font-family-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .shs-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.58rem;
+    flex-wrap: wrap;
+  }
+
+  .shs-barrel-glyph {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  .shs-glyph-water {
+    fill: color-mix(in oklab, var(--shs-accent) 14%, transparent);
+  }
+
+  .shs-glyph-track {
+    fill: color-mix(in oklab, var(--color-default) 10%, transparent);
+  }
+
+  .shs-glyph-bar.is-cog {
+    fill: var(--shs-cog);
+    opacity: 0.88;
+  }
+
+  .shs-glyph-bar.is-phys {
+    fill: var(--shs-phys);
+    opacity: 0.88;
+  }
+
+  .shs-glyph-line-halo {
+    stroke: var(--color-article);
+    stroke-width: 3;
+    stroke-opacity: 0.72;
+  }
+
+  .shs-glyph-line {
+    stroke: var(--shs-accent);
+    stroke-width: 1.7;
+  }
+
+  .shs-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .shs-regime {
+    font-size: 0.76rem;
+    font-weight: 800;
+    padding: 0.13rem 0.52rem;
+    border-radius: 999px;
+    color: var(--shs-accent);
+    background: color-mix(in oklab, var(--shs-accent) 14%, transparent);
+    border: 1px solid color-mix(in oklab, var(--shs-accent) 36%, transparent);
+  }
+
+  .shs-phase {
+    font-size: 0.8rem;
+    color: color-mix(in oklab, var(--color-default) 70%, var(--color-gray));
+  }
+
+  .shs-metrics {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+    font-size: 0.84rem;
+  }
+
+  .shs-metric {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    flex-wrap: wrap;
+  }
+
+  .shs-k {
+    color: color-mix(in oklab, var(--color-default) 72%, var(--color-gray));
+    font-size: 0.8rem;
+  }
+
+  .shs-sym {
+    font-size: 0.8rem;
+    color: color-mix(in oklab, var(--color-default) 75%, var(--color-gray));
+    margin-left: 0.08rem;
+  }
+
+  .shs-sym sub {
+    font-size: 0.72em;
+  }
+
+  .shs-v {
+    font-size: 0.95rem;
+    font-weight: 800;
+  }
+
+  .shs-v-accent {
+    color: var(--shs-accent);
+  }
+
+  .shs-denom {
+    font-size: 0.77rem;
+    color: color-mix(in oklab, var(--color-default) 62%, var(--color-gray));
+  }
+
+  .shs-split {
+    font-size: 0.75rem;
+    color: color-mix(in oklab, var(--color-default) 56%, var(--color-gray));
+    margin-left: 0.16rem;
+  }
+
+  .shs-divider {
+    width: 1px;
+    height: 15px;
+    background: color-mix(in oklab, var(--color-default) 20%, transparent);
+    flex-shrink: 0;
+  }
+
+  .shs-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--shs-accent);
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  .shs-arrow {
+    display: inline-block;
+    transition: transform 160ms ease;
+  }
+
+  .shs-strip:hover .shs-arrow {
+    transform: translateX(3px);
+  }
+
+  @media (max-width: 1080px) {
+    .shs-split {
+      display: none;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .shs-divider {
+      display: none;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .shs-strip {
+      padding: 0.78rem 0.95rem;
+      border-radius: 14px;
+      gap: 0.5rem 0.75rem;
+    }
+    .shs-phase {
+      display: none;
+    }
+    .shs-cta {
+      margin-left: auto;
+    }
+  }
+</style>

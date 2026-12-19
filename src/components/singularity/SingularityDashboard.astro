@@ -1,0 +1,3054 @@
+---
+import type { Locale } from "../../i18n/config";
+import {
+  BASELINE_DATE,
+  BASELINE_RAW,
+  BASELINE_TELEMETRY,
+  COUNTER_SIGNALS,
+  DASHBOARD_VERSION,
+  ELASTICITY_PRESETS,
+  HISTORICAL_SNAPSHOTS,
+  INDICATORS,
+  MACRO_KNOB_META,
+  METACULUS_REFERENCE,
+  PILLARS,
+  RETIRED_BENCHMARKS,
+  SCENARIO_PRESETS,
+  SOURCES,
+} from "../../features/singularity/data";
+import {
+  classify2DRegime,
+  computeHistorySeries,
+  DEFAULT_ELASTICITY,
+  evaluateDynamics,
+  evaluateSnapshot,
+  runHaltonQMC,
+} from "../../features/singularity/model";
+import { formatRawShort } from "../../features/singularity/charts";
+import { REGIME_LABELS, UI_COPY } from "../../features/singularity/ui-copy";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const c = UI_COPY[locale];
+
+const baseState = evaluateSnapshot(BASELINE_RAW, INDICATORS, PILLARS, DEFAULT_ELASTICITY);
+const baseDyn = evaluateDynamics(BASELINE_TELEMETRY);
+const baseRegime = classify2DRegime(baseState, baseDyn, BASELINE_RAW);
+const baseQmc = runHaltonQMC(BASELINE_RAW, INDICATORS, PILLARS, DEFAULT_ELASTICITY, 2048);
+
+const sourceMap = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
+const indById = Object.fromEntries(INDICATORS.map((i) => [i.id, i]));
+const cogPillars = PILLARS.filter((p) => p.track === "cog");
+const physPillars = PILLARS.filter((p) => p.track === "phys");
+
+const initCogBn = baseState.topBottlenecks.cog;
+const initPhysBn = baseState.topBottlenecks.phys;
+const initCogInd = indById[initCogBn.id];
+const initPhysInd = indById[initPhysBn.id];
+---
+
+<div
+  class="sd-root"
+  data-singularity-root
+  data-locale={locale}
+  data-base-global={baseState.sGlobal.toFixed(2)}
+>
+  <!-- ==================== HEADER ==================== -->
+  <section class="sd-card sd-hero-header">
+    <div class="sd-header-top">
+      <div class="sd-kicker">{c.kicker}</div>
+      <div class="sd-stamps">
+        <span class="sd-pill sd-pill-accent">{DASHBOARD_VERSION} · {BASELINE_DATE}</span>
+      </div>
+    </div>
+
+    <div class="sd-title-row">
+      <div>
+        <h1 class="sd-title">{c.title}</h1>
+        <p class="sd-subtitle">{c.subtitle}</p>
+      </div>
+      <aside class="sd-metaculus-box" aria-label={c.metaculusLabel}>
+        <div class="sd-meta-k">{c.metaculusLabel}</div>
+        <div class="sd-meta-v">
+          <span class="sd-num">{METACULUS_REFERENCE.medianRange}</span>
+          <a
+            href={sourceMap[METACULUS_REFERENCE.sourceId].url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="sd-cite-link"
+          >
+            [{METACULUS_REFERENCE.sourceId}]
+          </a>
+        </div>
+        <div class="sd-meta-note">{c.metaculusNote}</div>
+      </aside>
+    </div>
+
+    <div class="sd-sim-banner" data-sim-banner hidden>
+      <span data-sim-banner-text>{c.scenarioActiveNotice}</span>
+      <button type="button" class="sd-inline-reset" data-reset-btn>{c.resetBtn}</button>
+    </div>
+  </section>
+
+  <!-- ==================== LAYER 1: EXECUTIVE HERO ==================== -->
+  <section class="sd-hero-grid" aria-label="Executive Summary">
+    <!-- Card A: Composite Waterline -->
+    <div class="sd-card sd-kpi-card">
+      <div class="sd-card-eyebrow">{c.globalLabel}</div>
+      <div class="sd-big-metric-row">
+        <span class="sd-big-num" data-el="s-global">{baseState.sGlobal.toFixed(1)}</span>
+        <span class="sd-big-denom">/ 100</span>
+        <span class="sd-delta-pill" data-el="s-global-delta" hidden></span>
+      </div>
+      <div class="sd-ci-line">
+        <span>{c.globalQmcPrefix}:</span>
+        <strong class="sd-num" data-el="qmc-global">
+          [{baseQmc.sGlobal.p05.toFixed(1)}, {baseQmc.sGlobal.p95.toFixed(1)}]
+        </strong>
+      </div>
+
+      <div class="sd-bottleneck-summary">
+        <div class="sd-bs-title" data-el="bn-box-title">
+          {locale === "zh" ? "当前核心短板（实测值 · 边际杠杆）" : "Binding Bottlenecks (Value · Leverage)"}
+        </div>
+        <div class="sd-bs-row">
+          <span class="sd-bs-name">
+            <i class="sd-dot sd-dot-cog" />
+            <span data-el="top-cog-bn-name">
+              {initCogInd.shortName[locale]} ({initCogInd.id})
+            </span>
+          </span>
+          <strong
+            class:list={["sd-num", initCogBn.isBelowWaterline ? "sd-warn-text" : "sd-surplus-text"]}
+            data-el="top-cog-bn"
+          >
+            {formatRawShort(initCogBn.id, BASELINE_RAW[initCogBn.id], locale)} · {locale === "zh" ? "杠杆" : "Lev"}{" "}
+            {initCogBn.leverage.toFixed(1)}%
+          </strong>
+        </div>
+        <div class="sd-bs-row">
+          <span class="sd-bs-name">
+            <i class="sd-dot sd-dot-phys" />
+            <span data-el="top-phys-bn-name">
+              {initPhysInd.shortName[locale]} ({initPhysInd.id})
+            </span>
+          </span>
+          <strong
+            class:list={["sd-num", initPhysBn.isBelowWaterline ? "sd-warn-text" : "sd-surplus-text"]}
+            data-el="top-phys-bn"
+          >
+            {formatRawShort(initPhysBn.id, BASELINE_RAW[initPhysBn.id], locale)} · {locale === "zh" ? "杠杆" : "Lev"}{" "}
+            {initPhysBn.leverage.toFixed(1)}%
+          </strong>
+        </div>
+      </div>
+
+      <div class="sd-compare-stack">
+        <div class="sd-compare-row">
+          <div class="sd-compare-meta">
+            <span>{locale === "zh" ? "CES 综合水位" : "Shifted CES Waterline"}</span>
+            <strong class="sd-num sd-nowrap" data-el="bar-ces-val">{baseState.sGlobal.toFixed(1)}</strong>
+          </div>
+          <div class="sd-bar-track">
+            <div
+              class="sd-bar-fill sd-fill-accent"
+              data-el="bar-ces"
+              style={`width:${baseState.sGlobal.toFixed(1)}%`}
+            />
+          </div>
+        </div>
+
+        <div class="sd-compare-row">
+          <div class="sd-compare-meta">
+            <span>{c.arithmeticLabel}</span>
+            <span class="sd-num sd-nowrap">
+              <strong data-el="s-m1">{baseState.sGlobalM1.toFixed(1)}</strong>
+              <em class="sd-drag-tag" data-el="drag-tag">
+                ({c.dragLabel} −{baseState.dragGlobal.toFixed(1)})
+              </em>
+            </span>
+          </div>
+          <div class="sd-bar-track">
+            <div
+              class="sd-bar-fill sd-fill-muted"
+              data-el="bar-m1"
+              style={`width:${baseState.sGlobalM1.toFixed(1)}%`}
+            />
+          </div>
+        </div>
+
+        <div class="sd-compare-row">
+          <div class="sd-compare-meta">
+            <span>{c.backboneLabel}</span>
+            <span class="sd-num sd-nowrap">
+              <strong data-el="s-bb">{baseState.backboneGlobal.toFixed(1)}</strong>
+              <em class="sd-warn-tag" data-el="friction-tag">
+                ({c.frictionGapLabel} −{baseState.frictionPenalty.toFixed(1)})
+              </em>
+            </span>
+          </div>
+          <div class="sd-bar-track">
+            <div
+              class="sd-bar-fill sd-fill-outline"
+              data-el="bar-bb"
+              style={`width:${baseState.backboneGlobal.toFixed(1)}%`}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card B: D3 2D Phase Space & Dual-Track -->
+    <div class="sd-card sd-kpi-card">
+      <div class="sd-card-eyebrow">{c.dualTrackTitle}</div>
+      <div class="sd-regime-headline">
+        <span class="sd-regime-badge" data-el="regime-code">{baseRegime.code}</span>
+        <div class="sd-regime-desc">
+          <div data-el="regime-cog-label">{REGIME_LABELS[baseRegime.cog][locale].title}</div>
+          <div data-el="regime-phys-label">{REGIME_LABELS[baseRegime.phys][locale].title}</div>
+        </div>
+      </div>
+
+      <div class="sd-track-pills">
+        <span class="sd-track-chip sd-chip-cog">
+          <i class="sd-dot sd-dot-cog" />
+          <span>{c.trackCog}</span>
+          <strong class="sd-num" data-el="s-cog">{baseState.sCog.toFixed(1)}</strong>
+        </span>
+        <span class="sd-track-chip sd-chip-phys">
+          <i class="sd-dot sd-dot-phys" />
+          <span>{c.trackPhys}</span>
+          <strong class="sd-num" data-el="s-phys">{baseState.sPhys.toFixed(1)}</strong>
+        </span>
+      </div>
+
+      <div class="sd-d3-host sd-phase-host">
+        <div id="sd-phase-chart" class="sd-phase-chart"></div>
+        <div class="sd-tooltip" id="sd-phase-tip" hidden></div>
+      </div>
+    </div>
+
+    <!-- Card C: Recursive Dynamics -->
+    <div class="sd-card sd-kpi-card">
+      <div class="sd-card-eyebrow">{c.dynamicsTitle}</div>
+
+      <div class="sd-dyn-pair">
+        <div class="sd-dyn-stat">
+          <div class="sd-dyn-label">{c.thetaRsiLabel} θ<sub>RSI</sub></div>
+          <div class="sd-dyn-val sd-num" data-el="theta-rsi">{baseDyn.thetaRsi.toFixed(1)}%</div>
+          <div class="sd-dyn-sub">{c.thetaRsiSub}</div>
+        </div>
+        <div class="sd-dyn-stat">
+          <div class="sd-dyn-label">{c.gAiLabel} G<sub>AI</sub></div>
+          <div class="sd-dyn-val sd-num" data-el="g-ai">{baseDyn.gAi.toFixed(2)}</div>
+          <div class="sd-dyn-sub">
+            <div class="sd-num" data-el="g-ai-ci-range">
+              CI [{baseDyn.gAiLow.toFixed(2)}, {baseDyn.gAiHigh.toFixed(2)}]
+            </div>
+            <div>{c.gAiThreshold}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sd-ignition-wrap">
+        <div class="sd-ignition-head">
+          <span>G<sub>AI</sub> {locale === "zh" ? "超临界进度（满格 1.5×）" : "Ignition Progress (1.5× scale)"}</span>
+          <strong class="sd-num" data-el="g-ai-inline">{baseDyn.gAi.toFixed(2)}× / 1.00×</strong>
+        </div>
+        <div class="sd-bar-track sd-ignition-track">
+          <div
+            class="sd-bar-fill sd-fill-cog"
+            data-el="bar-gai"
+            style={`width:${Math.min(100, (baseDyn.gAi / 1.5) * 100).toFixed(1)}%`}
+          />
+          <div class="sd-threshold-pin" style="left:66.67%" title={c.gAiThreshold}>
+            <span>1.0×</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sd-amdahl-box">
+        <div class="sd-amdahl-title">{c.amdahlLabel}</div>
+        <div class="sd-amdahl-nums">
+          <span>
+            {c.amdahlUnsup}: <strong class="sd-num" data-el="amdahl-ceil">{baseDyn.amdahlUnsupCeiling.toFixed(2)}×</strong>
+          </span>
+          <span>
+            {c.amdahlObserved} M<sub>R&amp;D</sub>: <strong class="sd-num" data-el="m-rd">{baseDyn.mRd.toFixed(2)}×</strong>
+          </span>
+        </div>
+        <div class="sd-amdahl-note">{c.amdahlExplain}</div>
+      </div>
+
+      <div class="sd-kappa-row">
+        <div>
+          <div class="sd-kappa-k">{c.kappaLabel} κ<sub>rev</sub></div>
+          <div class="sd-kappa-sub sd-num" data-el="kappa-sub">{c.kappaSub}</div>
+        </div>
+        <div class="sd-kappa-val sd-num" data-el="kappa-rev">{baseDyn.kappaRev.toFixed(2)}×</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== LAYER 2A: D3 BOTTLENECK BARREL WATERLINE CHART ==================== -->
+  <section class="sd-card sd-section">
+    <div class="sd-sec-head">
+      <div>
+        <h2 class="sd-sec-title">{c.barrelSectionTitle}</h2>
+        <p class="sd-sec-desc">{c.barrelSectionDesc}</p>
+      </div>
+      <div class="sd-chart-controls">
+        <div class="sd-seg" role="group" aria-label="Granularity">
+          <button type="button" class="sd-seg-btn is-active" aria-pressed="true" data-barrel-mode="pillars">
+            {c.viewPillars}
+          </button>
+          <button type="button" class="sd-seg-btn" aria-pressed="false" data-barrel-mode="indicators">
+            {c.viewIndicators}
+          </button>
+        </div>
+        <div class="sd-seg" role="group" aria-label="Sort order">
+          <button type="button" class="sd-seg-btn is-active" aria-pressed="true" data-barrel-sort="track">
+            {c.sortTrack}
+          </button>
+          <button type="button" class="sd-seg-btn" aria-pressed="false" data-barrel-sort="ascending">
+            {c.sortAsc}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sd-barrel-legend">
+      <span class="sd-leg-item"><i class="sd-swatch-box sd-sw-cog" />{c.trackCog}</span>
+      <span class="sd-leg-item"><i class="sd-swatch-box sd-sw-phys" />{c.trackPhys}</span>
+      <span class="sd-leg-item">
+        <i class="sd-swatch-leak" />{locale === "zh" ? "低于水位短板缺口" : "Bottleneck gap below waterline"}
+      </span>
+      <span class="sd-leg-item">
+        <i class="sd-line-swatch sd-sw-accent" />{locale === "zh" ? "CES 综合水位" : "CES Waterline"}
+      </span>
+      <span class="sd-leg-item">
+        <i class="sd-line-swatch sd-sw-bb" />{locale === "zh" ? "12 项算术均值 M₁" : "12-Ind. Mean M₁"}
+      </span>
+      <span class="sd-leg-item"><i class="sd-whisker-swatch" />{locale === "zh" ? "90% 置信区间" : "90% CI"}</span>
+      <span class="sd-leg-item">
+        <span class="sd-rc-swatch">↑</span>{locale === "zh" ? "右删失上界" : "Right-censored"}
+      </span>
+    </div>
+
+    <div class="sd-mobile-scroll-hint">{c.scrollHint}</div>
+    <div class="sd-d3-host sd-barrel-host" data-scroll-host>
+      <div id="sd-barrel-chart" class="sd-svg-wrap" data-scroll-wrap></div>
+      <div class="sd-scroll-fade" aria-hidden="true"></div>
+      <div class="sd-tooltip" id="sd-barrel-tip" hidden></div>
+    </div>
+
+    <!-- Compact Expandable Telemetry Index -->
+    <details class="sd-telemetry-drawer" data-telemetry-drawer>
+      <summary class="sd-drawer-summary">
+        {
+          locale === "zh"
+            ? "展开 12 项底层指标明细、归一化尺度与一手信源"
+            : "Expand all 12 indicator telemetry rows, scale anchors & primary citations"
+        }
+      </summary>
+
+      <div class="sd-tracks-columns">
+        <div class="sd-track-col">
+          <div class="sd-track-col-head sd-col-cog">
+            <span>{c.trackCog}</span>
+            <span class="sd-num" data-el="col-cog-score">{baseState.sCog.toFixed(1)}</span>
+          </div>
+          {
+            cogPillars.map((pillar) => {
+              const rows = INDICATORS.filter((i) => i.pillar === pillar.id);
+              return (
+                <div class="sd-pillar-block" data-pillar-card={pillar.id}>
+                  <div class="sd-pillar-head">
+                    <div class="sd-pillar-name">{pillar.name[locale]}</div>
+                    <div class="sd-pillar-score sd-num" data-pillar-score={pillar.id}>
+                      {(baseState.pillars[pillar.id] ?? 0).toFixed(1)}
+                    </div>
+                  </div>
+                  {rows.map((ind) => {
+                    const score = baseState.scores[ind.id] ?? 0;
+                    const lev = baseState.leverageShares[ind.id] ?? 0;
+                    return (
+                      <details class="sd-ind-row" data-ind-row={ind.id}>
+                        <summary class="sd-ind-summary">
+                          <div class="sd-ind-top">
+                            <div class="sd-ind-title-group">
+                              <span class="sd-ind-id">{ind.id}</span>
+                              <span class="sd-ind-name">{ind.name[locale]}</span>
+                              <span
+                                class:list={[
+                                  "sd-mini-tag",
+                                  ind.current.provenance === "M" ? "sd-tag-m" : "sd-tag-e",
+                                ]}
+                              >
+                                {ind.current.provenance}
+                              </span>
+                              {ind.backbone && <span class="sd-mini-tag sd-tag-bb">BB</span>}
+                            </div>
+                            <div class="sd-ind-metrics">
+                              <span class="sd-raw-val sd-num" data-ind-raw={ind.id}>
+                                {ind.current.displayValue[locale]}
+                              </span>
+                              <span class="sd-ind-score sd-num" data-ind-score={ind.id}>
+                                {score.toFixed(1)}
+                              </span>
+                              <span
+                                class:list={[
+                                  "sd-lev-badge sd-num",
+                                  { "is-bottleneck": score < baseState.sGlobal },
+                                ]}
+                                data-ind-lev={ind.id}
+                              >
+                                {lev.toFixed(1)}%
+                              </span>
+                            </div>
+                          </div>
+                        </summary>
+                        <div class="sd-ind-detail">
+                          <p>{ind.definition[locale]}</p>
+                          <div class="sd-detail-meta">
+                            <div>
+                              <strong>{c.anchorLabel}:</strong>{" "}
+                              <span class="sd-num">
+                                0 = {ind.a0} → 100 = {ind.a100} ({ind.transform}) ·{" "}
+                                {locale === "zh" ? "基准 90% CI" : "Baseline 90% CI"} {ind.current.ciDisplay}
+                              </span>
+                            </div>
+                            <div>
+                              <strong>{c.methodNoteLabel}:</strong> {ind.antiGoodhart[locale]}
+                            </div>
+                            <div>
+                              <strong>{c.sourcesLabel}:</strong>{" "}
+                              {ind.sourceIds.map((sid) => {
+                                const src = sourceMap[sid];
+                                return (
+                                  <a
+                                    href={src.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="sd-cite-chip"
+                                  >
+                                    [{sid}] {src.publisher} ({src.date})
+                                  </a>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      </details>
+                    );
+                  })}
+                </div>
+              );
+            })
+          }
+        </div>
+
+        <div class="sd-track-col">
+          <div class="sd-track-col-head sd-col-phys">
+            <span>{c.trackPhys}</span>
+            <span class="sd-num" data-el="col-phys-score">{baseState.sPhys.toFixed(1)}</span>
+          </div>
+          {
+            physPillars.map((pillar) => {
+              const rows = INDICATORS.filter((i) => i.pillar === pillar.id);
+              return (
+                <div class="sd-pillar-block" data-pillar-card={pillar.id}>
+                  <div class="sd-pillar-head">
+                    <div class="sd-pillar-name">{pillar.name[locale]}</div>
+                    <div class="sd-pillar-score sd-num" data-pillar-score={pillar.id}>
+                      {(baseState.pillars[pillar.id] ?? 0).toFixed(1)}
+                    </div>
+                  </div>
+                  {rows.map((ind) => {
+                    const score = baseState.scores[ind.id] ?? 0;
+                    const lev = baseState.leverageShares[ind.id] ?? 0;
+                    return (
+                      <details class="sd-ind-row" data-ind-row={ind.id}>
+                        <summary class="sd-ind-summary">
+                          <div class="sd-ind-top">
+                            <div class="sd-ind-title-group">
+                              <span class="sd-ind-id">{ind.id}</span>
+                              <span class="sd-ind-name">{ind.name[locale]}</span>
+                              <span
+                                class:list={[
+                                  "sd-mini-tag",
+                                  ind.current.provenance === "M" ? "sd-tag-m" : "sd-tag-e",
+                                ]}
+                              >
+                                {ind.current.provenance}
+                              </span>
+                              {ind.backbone && <span class="sd-mini-tag sd-tag-bb">BB</span>}
+                            </div>
+                            <div class="sd-ind-metrics">
+                              <span class="sd-raw-val sd-num" data-ind-raw={ind.id}>
+                                {ind.current.displayValue[locale]}
+                              </span>
+                              <span class="sd-ind-score sd-num" data-ind-score={ind.id}>
+                                {score.toFixed(1)}
+                              </span>
+                              <span
+                                class:list={[
+                                  "sd-lev-badge sd-num",
+                                  { "is-bottleneck": score < baseState.sGlobal },
+                                ]}
+                                data-ind-lev={ind.id}
+                              >
+                                {lev.toFixed(1)}%
+                              </span>
+                            </div>
+                          </div>
+                        </summary>
+                        <div class="sd-ind-detail">
+                          <p>{ind.definition[locale]}</p>
+                          <div class="sd-detail-meta">
+                            <div>
+                              <strong>{c.anchorLabel}:</strong>{" "}
+                              <span class="sd-num">
+                                0 = {ind.a0} → 100 = {ind.a100} ({ind.transform}) ·{" "}
+                                {locale === "zh" ? "基准 90% CI" : "Baseline 90% CI"} {ind.current.ciDisplay}
+                              </span>
+                            </div>
+                            <div>
+                              <strong>{c.methodNoteLabel}:</strong> {ind.antiGoodhart[locale]}
+                            </div>
+                            <div>
+                              <strong>{c.sourcesLabel}:</strong>{" "}
+                              {ind.sourceIds.map((sid) => {
+                                const src = sourceMap[sid];
+                                return (
+                                  <a
+                                    href={src.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="sd-cite-chip"
+                                  >
+                                    [{sid}] {src.publisher} ({src.date})
+                                  </a>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      </details>
+                    );
+                  })}
+                </div>
+              );
+            })
+          }
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- ==================== LAYER 2B: D3 HISTORICAL TRAJECTORY ==================== -->
+  <section class="sd-card sd-section">
+    <div class="sd-sec-head">
+      <div>
+        <h2 class="sd-sec-title">{c.historyTitle}</h2>
+        <p class="sd-sec-desc">{c.historyDesc}</p>
+      </div>
+      <div class="sd-hist-toggles">
+        <button type="button" class="sd-leg-btn is-on" aria-pressed="true" data-hist-series="chain">
+          <i class="sd-line-swatch sd-sw-accent" />{c.legendChain}
+        </button>
+        <button type="button" class="sd-leg-btn is-on" aria-pressed="true" data-hist-series="backbone">
+          <i class="sd-line-swatch sd-sw-bb" />{c.legendBackboneLine}
+        </button>
+        <button type="button" class="sd-leg-btn is-on" aria-pressed="true" data-hist-series="cog">
+          <i class="sd-line-swatch sd-sw-cog" />{c.legendCogLine}
+        </button>
+        <button type="button" class="sd-leg-btn is-on" aria-pressed="true" data-hist-series="phys">
+          <i class="sd-line-swatch sd-sw-phys" />{c.legendPhysLine}
+        </button>
+      </div>
+    </div>
+
+    <div class="sd-mobile-scroll-hint">{c.scrollHint}</div>
+    <div class="sd-d3-host" data-scroll-host>
+      <div id="sd-history-chart" class="sd-svg-wrap" data-scroll-wrap></div>
+      <div class="sd-scroll-fade" aria-hidden="true"></div>
+      <div class="sd-tooltip" id="sd-history-tip" hidden></div>
+    </div>
+  </section>
+
+  <!-- ==================== LAYER 3A: INTERACTIVE SANDBOX ==================== -->
+  <section class="sd-card sd-section sd-sandbox-card">
+    <div class="sd-sec-head">
+      <div>
+        <h2 class="sd-sec-title">{c.sandboxTitle}</h2>
+        <p class="sd-sec-desc">{c.sandboxDesc}</p>
+      </div>
+      <div class="sd-sandbox-actions">
+        <button type="button" class="sd-btn sd-btn-tool" data-share-btn>{c.shareBtn}</button>
+        <button type="button" class="sd-btn sd-btn-tool" data-reset-btn>{c.resetBtn}</button>
+      </div>
+    </div>
+
+    <!-- Live In-Viewport Readout Strip (eliminates scroll-away feedback disconnect) -->
+    <div class="sd-sandbox-readout" aria-live="polite">
+      <div class="sd-sr-item">
+        <span class="sd-sr-k">{locale === "zh" ? "综合水位" : "Waterline"}</span>
+        <strong class="sd-sr-v sd-sr-accent sd-num" data-el="sr-global">{baseState.sGlobal.toFixed(1)}</strong>
+        <span class="sd-delta-pill" data-el="sr-delta" hidden></span>
+      </div>
+      <span class="sd-sr-sep" aria-hidden="true"></span>
+      <div class="sd-sr-item">
+        <span class="sd-sr-k">{locale === "zh" ? "当前相态" : "Regime"}</span>
+        <strong class="sd-sr-v sd-num" data-el="sr-regime">{baseRegime.code}</strong>
+      </div>
+      <span class="sd-sr-sep" aria-hidden="true"></span>
+      <div class="sd-sr-item">
+        <span class="sd-sr-k">S<sub>cog</sub> / S<sub>phys</sub></span>
+        <strong class="sd-sr-v sd-num" data-el="sr-tracks">
+          {baseState.sCog.toFixed(1)} / {baseState.sPhys.toFixed(1)}
+        </strong>
+      </div>
+      <span class="sd-sr-sep" aria-hidden="true"></span>
+      <div class="sd-sr-item">
+        <span class="sd-sr-k">G<sub>AI</sub></span>
+        <strong class="sd-sr-v sd-num" data-el="sr-gai">{baseDyn.gAi.toFixed(2)}×</strong>
+      </div>
+      <span class="sd-sr-sep" aria-hidden="true"></span>
+      <div class="sd-sr-item">
+        <span class="sd-sr-k">κ<sub>rev</sub></span>
+        <strong class="sd-sr-v sd-num" data-el="sr-kappa">{baseDyn.kappaRev.toFixed(2)}×</strong>
+      </div>
+    </div>
+
+    <div class="sd-sub-label">{c.presetsHeading}</div>
+    <div class="sd-preset-grid">
+      {
+        SCENARIO_PRESETS.map((preset) => (
+          <button
+            type="button"
+            class:list={["sd-preset-btn", { "is-active": preset.id === "baseline" }]}
+            aria-pressed={preset.id === "baseline" ? "true" : "false"}
+            data-preset-btn={preset.id}
+          >
+            <div class="sd-preset-title">{preset.label[locale]}</div>
+            <div class="sd-preset-tag">{preset.tagline[locale]}</div>
+          </button>
+        ))
+      }
+    </div>
+    <div class="sd-narrative-box" data-el="scenario-narrative">
+      {SCENARIO_PRESETS[0].narrative[locale]}
+    </div>
+
+    <div class="sd-knobs-grid">
+      {
+        MACRO_KNOB_META.map((knob) => (
+          <label class="sd-knob-card">
+            <div class="sd-knob-top">
+              <div>
+                <span class="sd-knob-code">{knob.code}</span>
+                <span class="sd-knob-name">{knob.label[locale]}</span>
+              </div>
+              <span class="sd-knob-val sd-num" data-knob-val={knob.key}>
+                0.0
+              </span>
+            </div>
+            <div class="sd-range-wrap">
+              <input
+                type="range"
+                min="-2.0"
+                max="2.0"
+                step="0.1"
+                value="0"
+                class="sd-range"
+                data-knob-input={knob.key}
+              />
+              <div class="sd-range-ticks sd-num" aria-hidden="true">
+                <span>−2.0</span>
+                <span>−1.0</span>
+                <span class="sd-tick-zero">0</span>
+                <span>+1.0</span>
+                <span>+2.0</span>
+              </div>
+            </div>
+            <div class="sd-knob-hint" set:html={knob.hintHtml[locale]} />
+          </label>
+        ))
+      }
+    </div>
+
+    <div class="sd-sub-label">{c.elasticityHeading}</div>
+    <div class="sd-elast-row">
+      {
+        ELASTICITY_PRESETS.map((ep) => (
+          <button
+            type="button"
+            class:list={["sd-elast-btn", { "is-active": ep.id === "default" }]}
+            aria-pressed={ep.id === "default" ? "true" : "false"}
+            data-elast-btn={ep.id}
+            title={ep.description[locale]}
+          >
+            <span>{ep.shortLabel[locale]}</span>
+            <small class="sd-num">
+              ({ep.pIntra}/{ep.pTrack}/{ep.pGlobal})
+            </small>
+          </button>
+        ))
+      }
+    </div>
+    <div class="sd-elast-desc" data-el="elast-desc">
+      {ELASTICITY_PRESETS.find((e) => e.id === "default")!.description[locale]}
+    </div>
+  </section>
+
+  <!-- ==================== LAYER 3B: GATES & BINDING CONSTRAINTS ==================== -->
+  <section class="sd-two-col">
+    <div class="sd-card sd-section">
+      <h2 class="sd-sec-title">{c.gatesTitle}</h2>
+      <p class="sd-sec-desc">{c.gatesDesc}</p>
+
+      <div class="sd-gate-group">
+        <div
+          class:list={["sd-gate-head", { "is-terminal": baseRegime.cogIsTerminal }]}
+          data-el="cog-gate-title"
+        >
+          {baseRegime.cogGateTitle[locale]}
+        </div>
+        <ul class="sd-gate-list" data-el="gates-cog">
+          {
+            baseRegime.cogGatesNext.map((g) => (
+              <li class:list={["sd-gate-item", { "is-pass": g.passed }]}>
+                <span class="sd-gate-status" aria-hidden="true">
+                  {g.passed ? "✓" : "–"}
+                </span>
+                <span class="sd-gate-label" set:html={g.labelHtml[locale]} />
+                <span class="sd-gate-vals sd-num">
+                  <strong>{g.currentText}</strong> / {g.targetText}
+                </span>
+              </li>
+            ))
+          }
+        </ul>
+        <div class="sd-hysteresis-note" data-el="cog-hysteresis" set:html={baseRegime.cogHysteresisHtml[locale]} />
+      </div>
+
+      <div class="sd-gate-group">
+        <div
+          class:list={["sd-gate-head", { "is-terminal": baseRegime.physIsTerminal }]}
+          data-el="phys-gate-title"
+        >
+          {baseRegime.physGateTitle[locale]}
+        </div>
+        <ul class="sd-gate-list" data-el="gates-phys">
+          {
+            baseRegime.physGatesNext.map((g) => (
+              <li class:list={["sd-gate-item", { "is-pass": g.passed }]}>
+                <span class="sd-gate-status" aria-hidden="true">
+                  {g.passed ? "✓" : "–"}
+                </span>
+                <span class="sd-gate-label" set:html={g.labelHtml[locale]} />
+                <span class="sd-gate-vals sd-num">
+                  <strong>{g.currentText}</strong> / {g.targetText}
+                </span>
+              </li>
+            ))
+          }
+        </ul>
+        <div
+          class="sd-hysteresis-note"
+          data-el="phys-hysteresis"
+          set:html={baseRegime.physHysteresisHtml[locale]}
+        />
+      </div>
+    </div>
+
+    <div class="sd-card sd-section">
+      <h2 class="sd-sec-title">{c.counterTitle}</h2>
+      <p class="sd-sec-desc">{c.counterDesc}</p>
+
+      <div class="sd-counter-list">
+        {
+          COUNTER_SIGNALS.map((cs) => (
+            <article class="sd-counter-item">
+              <div class="sd-counter-top">
+                <h3 class="sd-counter-title">{cs.title[locale]}</h3>
+                <span class="sd-counter-badge">{cs.metricBadge[locale]}</span>
+              </div>
+              <p class="sd-counter-detail">{cs.detail[locale]}</p>
+              <div class="sd-counter-cites">
+                {cs.sourceIds.map((sid) => (
+                  <a
+                    href={sourceMap[sid].url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="sd-cite-chip"
+                  >
+                    [{sid}] {sourceMap[sid].publisher}
+                  </a>
+                ))}
+              </div>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== LAYER 3C: METHODOLOGY & SOURCES ==================== -->
+  <section class="sd-card sd-section">
+    <details class="sd-method-details">
+      <summary class="sd-method-summary">{c.methodSummary}</summary>
+
+      <div class="sd-method-body">
+        <h3>{c.mathTitle}</h3>
+        <div class="sd-formula-grid">
+          <div class="sd-formula-card">
+            <div class="sd-formula-name">Shifted Nested CES (ε = 10)</div>
+            <div class="sd-math-expr">
+              <var>M</var><sub><var>p</var></sub><sup>(ε)</sup>(<var>y</var>; <var>w</var>) =
+              <span>
+                (∑ <var>w̃</var><sub><var>j</var></sub> (<var>y</var><sub><var>j</var></sub> + ε)<sup><var>p</var></sup>)<sup>1/<var>p</var></sup> − ε
+              </span>
+            </div>
+            <p>
+              {
+                locale === "zh"
+                  ? "采用严格递减层级互补弹性：柱内 p = 0（移位几何均值），轨内 p = −0.40，跨轨 p = −1.00（移位调和均值），防止相邻层级幂指数相等而发生代数约分抵消。"
+                  : "Strictly decreasing elasticity across tiers: within-pillar p = 0 (shifted geometric), within-track p = −0.40, cross-track p = −1.00 (shifted harmonic), preventing algebraic tier cancellation."
+              }
+            </p>
+          </div>
+
+          <div class="sd-formula-card">
+            <div class="sd-formula-name">Recursive R&amp;D Dynamics</div>
+            <div class="sd-math-expr">
+              θ<sub>RSI</sub> ={" "}
+              <span class="sd-frac">
+                <span><var>g</var><sub>M</sub></span>
+                <span><var>g</var><sub>M</sub> + <var>g</var><sub>exog</sub></span>
+              </span>
+              &nbsp;·&nbsp;
+              <var>G</var><sub>AI</sub> ={" "}
+              <span class="sd-frac">
+                <span><var>g</var><sub>M</sub></span>
+                <span><var>g</var><sub>drag</sub></span>
+              </span>
+            </div>
+            <p>
+              {
+                locale === "zh"
+                  ? "状态与速率正交分离：g_M = d ln(M_R&D)/dt ≈ 0.34/yr；G_AI ≥ 1.0 对应超临界内生增长，研发增速停滞（g_M = 0）时自动归零。"
+                  : "Orthogonal state and velocity: g_M = d ln(M_R&D)/dt ≈ 0.34/yr; G_AI ≥ 1.0 marks supercritical takeoff and drops to 0 if R&D stalls."
+              }
+            </p>
+          </div>
+
+          <div class="sd-formula-card">
+            <div class="sd-formula-name">12D Halton QMC (N = 2,048)</div>
+            <div class="sd-math-expr">
+              σ<sub>log<sub>10</sub></sub> ={" "}
+              <span class="sd-frac">
+                <span>log<sub>10</sub>(<var>x</var><sub>pt</sub>) − log<sub>10</sub>(<var>x</var><sub>low</sub>)</span>
+                <span>1.96</span>
+              </span>
+              {" "}≈ 0.249 dec
+            </div>
+            <p>
+              {
+                locale === "zh"
+                  ? "12 维确定性低差异 Halton 序列实时抽样；对评测集封顶导致右删失的指标（I2.1 METR 40h），以识别稳健的下半宽锚定对称对数方差。"
+                  : "12D deterministic low-discrepancy Halton draws; right-censored evals (I2.1 METR 40h) anchor symmetric log10 variance strictly to the identified lower half-width."
+              }
+            </p>
+          </div>
+
+          <div class="sd-formula-card">
+            <div class="sd-formula-name">Backward Chain-Linking</div>
+            <div class="sd-math-expr">
+              <var>S</var><sub>chain</sub>(<var>t</var> − 1) = <var>S</var><sub>chain</sub>(<var>t</var>) ·{" "}
+              <span class="sd-frac">
+                <span><var>S</var><sub><var>A</var><sub><var>t</var></sub>∩<var>A</var><sub><var>t</var>−1</sub></sub>(<var>t</var> − 1)</span>
+                <span><var>S</var><sub><var>A</var><sub><var>t</var></sub>∩<var>A</var><sub><var>t</var>−1</sub></sub>(<var>t</var>)</span>
+              </span>
+            </div>
+            <p>
+              {
+                locale === "zh"
+                  ? "未发布基准在早期截面记为 null，以 2026-12 全量 12/12 实测为锚点，在相邻截面精确重合的指标子集上逐期向后链式回推。"
+                  : "Pre-launch benchmarks are marked null; historical levels chain backward from Dec 2026 over exact overlapping indicator subsets."
+              }
+            </p>
+          </div>
+        </div>
+
+        <h3>{c.retiredTitle}</h3>
+        <div class="sd-retired-list">
+          {
+            RETIRED_BENCHMARKS.map((rb) => (
+              <div class="sd-retired-item">
+                <strong>{rb.name}</strong>
+                <span class="sd-num sd-retired-peak">
+                  {locale === "zh" ? "2026 峰值 " : "2026 Peak "}
+                  {rb.peak2026}
+                </span>
+                <span class="sd-retired-arrow">{rb.replacement[locale]}</span>
+              </div>
+            ))
+          }
+        </div>
+
+        <h3>{c.sourcesTitle}</h3>
+        <ol class="sd-sources-list">
+          {
+            SOURCES.map((src) => (
+              <li>
+                <a href={src.url} target="_blank" rel="noopener noreferrer">
+                  <strong>[{src.id}] {src.publisher}</strong> ({src.date}) — {src.title}
+                </a>
+                <span class="sd-src-note"> — {src.note[locale]}</span>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+    </details>
+  </section>
+</div>
+
+<script>
+  import {
+    BASELINE_RAW,
+    BASELINE_TELEMETRY,
+    ELASTICITY_PRESETS,
+    HISTORICAL_SNAPSHOTS,
+    INDICATORS,
+    PILLARS,
+    SCENARIO_PRESETS,
+  } from "../../features/singularity/data";
+  import {
+    applyMacroKnobs,
+    classify2DRegime,
+    computeHistorySeries,
+    DEFAULT_ELASTICITY,
+    evaluateDynamics,
+    evaluateSnapshot,
+    runHaltonQMC,
+  } from "../../features/singularity/model";
+  import {
+    createBarrelChart,
+    createHistoryChart,
+    createPhaseSpaceChart,
+    formatRawShort,
+    type BarrelSortMode,
+    type BarrelViewMode,
+    type HistoryVisibility,
+  } from "../../features/singularity/charts";
+  import { REGIME_LABELS, UI_COPY } from "../../features/singularity/ui-copy";
+  import type { Locale } from "../../i18n/config";
+  import type {
+    ElasticityConfig,
+    EvaluatedState,
+    IndicatorId,
+    MacroKnobs,
+    RegimeClassification,
+  } from "../../features/singularity/types";
+
+  const indMap = Object.fromEntries(INDICATORS.map((i) => [i.id, i])) as Record<
+    IndicatorId,
+    (typeof INDICATORS)[number]
+  >;
+
+  function formatDollarScale(billions: number): string {
+    if (billions >= 1000) return `$${(billions / 1000).toFixed(2)}T`;
+    return `$${Math.round(billions)}B`;
+  }
+
+  function matchScenarioPreset(knobs: MacroKnobs): (typeof SCENARIO_PRESETS)[number] | null {
+    for (const p of SCENARIO_PRESETS) {
+      if (
+        Math.abs(p.knobs.k1 - knobs.k1) < 1e-3 &&
+        Math.abs(p.knobs.k2 - knobs.k2) < 1e-3 &&
+        Math.abs(p.knobs.k3 - knobs.k3) < 1e-3 &&
+        Math.abs(p.knobs.k4 - knobs.k4) < 1e-3
+      ) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  function buildCustomNarrative(
+    knobs: MacroKnobs,
+    state: EvaluatedState,
+    regime: RegimeClassification,
+    locale: Locale,
+  ): string {
+    const cogInd = indMap[state.topBottlenecks.cog.id];
+    const physInd = indMap[state.topBottlenecks.phys.id];
+    const fmtK = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}`;
+    if (locale === "zh") {
+      return `自定义情景（K1=${fmtK(knobs.k1)}, K2=${fmtK(knobs.k2)}, K3=${fmtK(knobs.k3)}, K4=${fmtK(knobs.k4)}）：综合水位 ${state.sGlobal.toFixed(1)}（认知 ${state.sCog.toFixed(1)} / 物理 ${state.sPhys.toFixed(1)}），系统处于 ${regime.code} 相态；当前轨内最高杠杆项分别为 ${cogInd.shortName.zh}（${state.topBottlenecks.cog.leverage.toFixed(1)}%）与 ${physInd.shortName.zh}（${state.topBottlenecks.phys.leverage.toFixed(1)}%）。`;
+    }
+    return `Custom simulation (K1=${fmtK(knobs.k1)}, K2=${fmtK(knobs.k2)}, K3=${fmtK(knobs.k3)}, K4=${fmtK(knobs.k4)}): Composite waterline ${state.sGlobal.toFixed(1)} (Cog ${state.sCog.toFixed(1)} / Phys ${state.sPhys.toFixed(1)}) in regime ${regime.code}; leading marginal levers are ${cogInd.shortName.en} (${state.topBottlenecks.cog.leverage.toFixed(1)}%) and ${physInd.shortName.en} (${state.topBottlenecks.phys.leverage.toFixed(1)}%).`;
+  }
+
+  function initSingularityDashboard() {
+    const root = document.querySelector<HTMLElement>("[data-singularity-root]");
+    if (!root || root.dataset.sdBound === "true") return;
+    root.dataset.sdBound = "true";
+
+    const locale = (root.dataset.locale === "en" ? "en" : "zh") as Locale;
+    const copy = UI_COPY[locale];
+    const baseGlobal = Number(root.dataset.baseGlobal || "44.45");
+
+    const knobs: MacroKnobs = { k1: 0, k2: 0, k3: 0, k4: 0 };
+    let elastId: ElasticityConfig["id"] = "default";
+    let activePresetId: string | null = "baseline";
+    let barrelMode: BarrelViewMode = "pillars";
+    let barrelSort: BarrelSortMode = "track";
+    const histVis: HistoryVisibility = { chain: true, backbone: true, cog: true, phys: true };
+
+    const qs = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel);
+    const qsa = <T extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<T>(sel));
+
+    const knobInputs = qsa<HTMLInputElement>("[data-knob-input]");
+    const presetBtns = qsa<HTMLButtonElement>("[data-preset-btn]");
+    const elastBtns = qsa<HTMLButtonElement>("[data-elast-btn]");
+    const resetBtns = qsa<HTMLButtonElement>("[data-reset-btn]");
+    const barrelModeBtns = qsa<HTMLButtonElement>("[data-barrel-mode]");
+    const barrelSortBtns = qsa<HTMLButtonElement>("[data-barrel-sort]");
+    const histSeriesBtns = qsa<HTMLButtonElement>("[data-hist-series]");
+    const shareBtn = qs<HTMLButtonElement>("[data-share-btn]");
+    const simBanner = qs<HTMLElement>("[data-sim-banner]");
+    const telemetryDrawer = qs<HTMLDetailsElement>("[data-telemetry-drawer]");
+
+    // Bind scroll fade masks for horizontal scroll containers on mobile
+    qsa<HTMLElement>("[data-scroll-host]").forEach((host) => {
+      const wrap = host.querySelector<HTMLElement>("[data-scroll-wrap]");
+      if (!wrap) return;
+      const syncScrollMask = () => {
+        const hasOverflow = wrap.scrollWidth - wrap.clientWidth > 6;
+        const atEnd = wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 8;
+        host.classList.toggle("has-scroll-more", hasOverflow && !atEnd);
+      };
+      wrap.addEventListener("scroll", syncScrollMask, { passive: true });
+      window.addEventListener("resize", syncScrollMask, { passive: true });
+      requestAnimationFrame(syncScrollMask);
+    });
+
+    const barrelEl = qs("#sd-barrel-chart")!;
+    const barrelTip = qs("#sd-barrel-tip")!;
+    const phaseEl = qs("#sd-phase-chart")!;
+    const phaseTip = qs("#sd-phase-tip")!;
+    const histEl = qs("#sd-history-chart")!;
+    const histTip = qs("#sd-history-tip")!;
+
+    const flashHighlight = (el: HTMLElement) => {
+      el.classList.remove("is-spotlight");
+      void el.offsetWidth;
+      el.classList.add("is-spotlight");
+      setTimeout(() => el.classList.remove("is-spotlight"), 1600);
+    };
+
+    const barrelChart = createBarrelChart(root, barrelEl, barrelTip, locale, (key, mode) => {
+      if (telemetryDrawer) telemetryDrawer.open = true;
+      if (mode === "indicators") {
+        const row = qs<HTMLDetailsElement>(`[data-ind-row="${key}"]`);
+        if (row) {
+          row.open = true;
+          row.scrollIntoView({ behavior: "smooth", block: "center" });
+          flashHighlight(row);
+        }
+      } else {
+        const card = qs<HTMLElement>(`[data-pillar-card="${key}"]`);
+        if (card) {
+          card.querySelectorAll<HTMLDetailsElement>("details.sd-ind-row").forEach((d) => {
+            d.open = true;
+          });
+          card.scrollIntoView({ behavior: "smooth", block: "center" });
+          flashHighlight(card);
+        }
+      }
+    });
+    const phaseChart = createPhaseSpaceChart(root, phaseEl, phaseTip, locale);
+    const historyChart = createHistoryChart(root, histEl, histTip, locale);
+
+    // Parse URL query params and match back to presets
+    const params = new URLSearchParams(window.location.search);
+    (["k1", "k2", "k3", "k4"] as const).forEach((k) => {
+      const raw = params.get(k);
+      if (raw !== null) {
+        const num = Number(raw);
+        if (Number.isFinite(num)) {
+          knobs[k] = Math.max(-2, Math.min(2, Math.round(num * 10) / 10));
+        }
+      }
+    });
+    const matched = matchScenarioPreset(knobs);
+    activePresetId = matched ? matched.id : null;
+
+    const qElast = params.get("elast") as ElasticityConfig["id"] | null;
+    if (qElast && ELASTICITY_PRESETS.some((e) => e.id === qElast)) {
+      elastId = qElast;
+    }
+
+    function syncUrl() {
+      const isDefault =
+        knobs.k1 === 0 && knobs.k2 === 0 && knobs.k3 === 0 && knobs.k4 === 0 && elastId === "default";
+      const url = new URL(window.location.href);
+      if (isDefault) {
+        ["k1", "k2", "k3", "k4", "elast"].forEach((k) => url.searchParams.delete(k));
+      } else {
+        url.searchParams.set("k1", knobs.k1.toFixed(1));
+        url.searchParams.set("k2", knobs.k2.toFixed(1));
+        url.searchParams.set("k3", knobs.k3.toFixed(1));
+        url.searchParams.set("k4", knobs.k4.toFixed(1));
+        url.searchParams.set("elast", elastId);
+      }
+      window.history.replaceState({}, "", url.toString());
+    }
+
+    function render(updateUrl = true, animate = true) {
+      const elast = ELASTICITY_PRESETS.find((e) => e.id === elastId) ?? ELASTICITY_PRESETS[2];
+      const { raw, telemetry } = applyMacroKnobs(BASELINE_RAW, BASELINE_TELEMETRY, INDICATORS, knobs);
+      const state = evaluateSnapshot(raw, INDICATORS, PILLARS, elast);
+      const dyn = evaluateDynamics(telemetry);
+      const regime = classify2DRegime(state, dyn, raw);
+      const qmc = runHaltonQMC(raw, INDICATORS, PILLARS, elast, 2048);
+      const history = computeHistorySeries(HISTORICAL_SNAPSHOTS, INDICATORS, PILLARS, elast);
+
+      const matchedPreset = matchScenarioPreset(knobs);
+      activePresetId = matchedPreset ? matchedPreset.id : null;
+
+      const isModified =
+        knobs.k1 !== 0 || knobs.k2 !== 0 || knobs.k3 !== 0 || knobs.k4 !== 0 || elastId !== "default";
+      if (simBanner) simBanner.hidden = !isModified;
+
+      knobInputs.forEach((inp) => {
+        const key = inp.dataset.knobInput as keyof MacroKnobs;
+        inp.value = knobs[key].toFixed(1);
+        const valEl = qs(`[data-knob-val="${key}"]`);
+        if (valEl) valEl.textContent = `${knobs[key] > 0 ? "+" : ""}${knobs[key].toFixed(1)}`;
+      });
+
+      presetBtns.forEach((btn) => {
+        const on = btn.dataset.presetBtn === activePresetId;
+        btn.classList.toggle("is-active", on);
+        btn.setAttribute("aria-pressed", String(on));
+      });
+      elastBtns.forEach((btn) => {
+        const on = btn.dataset.elastBtn === elastId;
+        btn.classList.toggle("is-active", on);
+        btn.setAttribute("aria-pressed", String(on));
+      });
+      barrelModeBtns.forEach((btn) => {
+        const on = btn.dataset.barrelMode === barrelMode;
+        btn.classList.toggle("is-active", on);
+        btn.setAttribute("aria-pressed", String(on));
+      });
+      barrelSortBtns.forEach((btn) => {
+        const on = btn.dataset.barrelSort === barrelSort;
+        btn.classList.toggle("is-active", on);
+        btn.setAttribute("aria-pressed", String(on));
+      });
+
+      const setText = (elKey: string, text: string) => {
+        const el = qs(`[data-el="${elKey}"]`);
+        if (el) el.textContent = text;
+      };
+      const setHtml = (elKey: string, html: string) => {
+        const el = qs(`[data-el="${elKey}"]`);
+        if (el) el.innerHTML = html;
+      };
+      const setWidth = (elKey: string, pct: number) => {
+        const el = qs(`[data-el="${elKey}"]`);
+        if (el) el.style.width = `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`;
+      };
+
+      // Sync narrative box consistently across presets, custom sliders, and URL loads
+      setText(
+        "scenario-narrative",
+        matchedPreset ? matchedPreset.narrative[locale] : buildCustomNarrative(knobs, state, regime, locale),
+      );
+
+      setText("elast-desc", elast.description[locale]);
+      setText("s-global", state.sGlobal.toFixed(1));
+      setText("sr-global", state.sGlobal.toFixed(1));
+      setText("bar-ces-val", state.sGlobal.toFixed(1));
+      setWidth("bar-ces", state.sGlobal);
+      setText("qmc-global", `[${qmc.sGlobal.p05.toFixed(1)}, ${qmc.sGlobal.p95.toFixed(1)}]`);
+
+      const diff = state.sGlobal - baseGlobal;
+      ["s-global-delta", "sr-delta"].forEach((dKey) => {
+        const deltaEl = qs(`[data-el="${dKey}"]`);
+        if (!deltaEl) return;
+        if (isModified && Math.abs(diff) >= 0.05) {
+          deltaEl.hidden = false;
+          deltaEl.textContent = `${diff > 0 ? "+" : ""}${diff.toFixed(1)}`;
+          deltaEl.classList.toggle("is-neg", diff < 0);
+        } else {
+          deltaEl.hidden = true;
+        }
+      });
+
+      setText("s-m1", state.sGlobalM1.toFixed(1));
+      setWidth("bar-m1", state.sGlobalM1);
+      setText("drag-tag", `(${copy.dragLabel} −${state.dragGlobal.toFixed(1)})`);
+      setText("s-bb", state.backboneGlobal.toFixed(1));
+      setWidth("bar-bb", state.backboneGlobal);
+      const fp = state.frictionPenalty;
+      setText("friction-tag", `(${copy.frictionGapLabel} ${fp >= 0 ? "−" : "+"}${Math.abs(fp).toFixed(1)})`);
+
+      // Dynamic per-track bottleneck resolution (never flags a high-surplus stave as a red bottleneck!)
+      const cogBn = state.topBottlenecks.cog;
+      const physBn = state.topBottlenecks.phys;
+      const cogInd = indMap[cogBn.id];
+      const physInd = indMap[physBn.id];
+      const bothAbove = !cogBn.isBelowWaterline && !physBn.isBelowWaterline;
+      setText(
+        "bn-box-title",
+        bothAbove
+          ? locale === "zh"
+            ? "各轨相对最高边际杠杆项"
+            : "Top Marginal Levers by Track"
+          : locale === "zh"
+            ? "当前核心短板（实测值 · 边际杠杆）"
+            : "Binding Bottlenecks (Value · Leverage)",
+      );
+
+      const updateBnRow = (
+        nameKey: string,
+        valKey: string,
+        bn: typeof cogBn,
+        ind: typeof cogInd,
+      ) => {
+        setText(nameKey, `${ind.shortName[locale]} (${ind.id})`);
+        const valEl = qs(`[data-el="${valKey}"]`);
+        if (valEl) {
+          const suffix = bn.isBelowWaterline ? "" : locale === "zh" ? " (超水位)" : " (>WL)";
+          valEl.textContent = `${formatRawShort(bn.id, raw[bn.id], locale)} · ${
+            locale === "zh" ? "杠杆" : "Lev"
+          } ${bn.leverage.toFixed(1)}%${suffix}`;
+          valEl.classList.toggle("sd-warn-text", bn.isBelowWaterline);
+          valEl.classList.toggle("sd-surplus-text", !bn.isBelowWaterline);
+        }
+      };
+      updateBnRow("top-cog-bn-name", "top-cog-bn", cogBn, cogInd);
+      updateBnRow("top-phys-bn-name", "top-phys-bn", physBn, physInd);
+
+      setText("regime-code", regime.code);
+      setText("sr-regime", regime.code);
+      setText("regime-cog-label", REGIME_LABELS[regime.cog][locale].title);
+      setText("regime-phys-label", REGIME_LABELS[regime.phys][locale].title);
+      setText("s-cog", state.sCog.toFixed(1));
+      setText("col-cog-score", state.sCog.toFixed(1));
+      setText("s-phys", state.sPhys.toFixed(1));
+      setText("col-phys-score", state.sPhys.toFixed(1));
+      setText("sr-tracks", `${state.sCog.toFixed(1)} / ${state.sPhys.toFixed(1)}`);
+
+      setText("theta-rsi", `${dyn.thetaRsi.toFixed(1)}%`);
+      setText("g-ai", dyn.gAi.toFixed(2));
+      setText("g-ai-ci-range", `CI [${dyn.gAiLow.toFixed(2)}, ${dyn.gAiHigh.toFixed(2)}]`);
+      setText("g-ai-inline", `${dyn.gAi.toFixed(2)}× / 1.00×`);
+      setText("sr-gai", `${dyn.gAi.toFixed(2)}×`);
+      setWidth("bar-gai", (dyn.gAi / 1.5) * 100);
+      setText("amdahl-ceil", `${dyn.amdahlUnsupCeiling.toFixed(2)}×`);
+      setText("m-rd", `${dyn.mRd.toFixed(2)}×`);
+      setText("kappa-rev", `${dyn.kappaRev.toFixed(2)}×`);
+      setText("sr-kappa", `${dyn.kappaRev.toFixed(2)}×`);
+
+      // Keep ARR / Capex dollar subtitle consistent with simulated kappa_rev
+      const arrB = (raw["I4.2"] / 100) * 25000;
+      const capexB = dyn.kappaRev > 0 ? arrB / dyn.kappaRev : 700;
+      const isBaseEcon = Math.abs(knobs.k2) < 1e-3 && Math.abs(knobs.k3) < 1e-3;
+      setText(
+        "kappa-sub",
+        isBaseEcon
+          ? copy.kappaSub
+          : locale === "zh"
+            ? `~${formatDollarScale(arrB)} 外部 ARR / ~${formatDollarScale(capexB)} 云厂 Capex`
+            : `~${formatDollarScale(arrB)} external ARR / ~${formatDollarScale(capexB)} Capex`,
+      );
+
+      PILLARS.forEach((p) => {
+        const el = qs(`[data-pillar-score="${p.id}"]`);
+        if (el) el.textContent = (state.pillars[p.id] ?? 0).toFixed(1);
+      });
+
+      INDICATORS.forEach((ind) => {
+        const score = state.scores[ind.id] ?? 0;
+        const lev = state.leverageShares[ind.id] ?? 0;
+        const rawEl = qs(`[data-ind-raw="${ind.id}"]`);
+        const scoreEl = qs(`[data-ind-score="${ind.id}"]`);
+        const levEl = qs(`[data-ind-lev="${ind.id}"]`);
+        if (rawEl) rawEl.textContent = formatRawShort(ind.id, raw[ind.id], locale);
+        if (scoreEl) scoreEl.textContent = score.toFixed(1);
+        if (levEl) {
+          levEl.textContent = `${lev.toFixed(1)}%`;
+          levEl.classList.toggle("is-bottleneck", score < state.sGlobal);
+        }
+      });
+
+      // Update D3 charts (with exact QMC intervals)
+      barrelChart.update(state, qmc, raw, elast, barrelMode, barrelSort, animate);
+      phaseChart.update(history, state, qmc, regime, isModified, animate);
+      historyChart.update(history, histVis);
+
+      // Update full state-aware 2D Gates & Hysteresis
+      const renderGates = (containerKey: string, gates: typeof regime.cogGatesNext) => {
+        const ul = qs(`[data-el="${containerKey}"]`);
+        if (!ul) return;
+        ul.innerHTML = gates
+          .map(
+            (g) => `
+          <li class="sd-gate-item ${g.passed ? "is-pass" : ""}">
+            <span class="sd-gate-status" aria-hidden="true">${g.passed ? "✓" : "–"}</span>
+            <span class="sd-gate-label">${g.labelHtml[locale]}</span>
+            <span class="sd-gate-vals sd-num"><strong>${g.currentText}</strong> / ${g.targetText}</span>
+          </li>`,
+          )
+          .join("");
+      };
+      renderGates("gates-cog", regime.cogGatesNext);
+      renderGates("gates-phys", regime.physGatesNext);
+
+      const cogHead = qs('[data-el="cog-gate-title"]');
+      if (cogHead) {
+        cogHead.textContent = regime.cogGateTitle[locale];
+        cogHead.classList.toggle("is-terminal", regime.cogIsTerminal);
+      }
+      const physHead = qs('[data-el="phys-gate-title"]');
+      if (physHead) {
+        physHead.textContent = regime.physGateTitle[locale];
+        physHead.classList.toggle("is-terminal", regime.physIsTerminal);
+      }
+      setHtml("cog-hysteresis", regime.cogHysteresisHtml[locale]);
+      setHtml("phys-hysteresis", regime.physHysteresisHtml[locale]);
+
+      if (updateUrl) syncUrl();
+    }
+
+    barrelModeBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        barrelMode = btn.dataset.barrelMode as BarrelViewMode;
+        render(false, true);
+      });
+    });
+
+    barrelSortBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        barrelSort = btn.dataset.barrelSort as BarrelSortMode;
+        render(false, true);
+      });
+    });
+
+    histSeriesBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.histSeries as keyof HistoryVisibility;
+        histVis[key] = !histVis[key];
+        if (!histVis.chain && !histVis.backbone && !histVis.cog && !histVis.phys) {
+          histVis[key] = true;
+          return;
+        }
+        btn.classList.toggle("is-on", histVis[key]);
+        btn.setAttribute("aria-pressed", String(histVis[key]));
+        const elast = ELASTICITY_PRESETS.find((e) => e.id === elastId) ?? DEFAULT_ELASTICITY;
+        historyChart.update(computeHistorySeries(HISTORICAL_SNAPSHOTS, INDICATORS, PILLARS, elast), histVis);
+      });
+    });
+
+    knobInputs.forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const key = inp.dataset.knobInput as keyof MacroKnobs;
+        knobs[key] = Number(inp.value);
+        render(true, false);
+      });
+    });
+
+    presetBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const preset = SCENARIO_PRESETS.find((p) => p.id === btn.dataset.presetBtn);
+        if (!preset) return;
+        knobs.k1 = preset.knobs.k1;
+        knobs.k2 = preset.knobs.k2;
+        knobs.k3 = preset.knobs.k3;
+        knobs.k4 = preset.knobs.k4;
+        render(true, true);
+      });
+    });
+
+    elastBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextId = btn.dataset.elastBtn as ElasticityConfig["id"];
+        if (!ELASTICITY_PRESETS.some((e) => e.id === nextId)) return;
+        elastId = nextId;
+        render(true, true);
+      });
+    });
+
+    resetBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        knobs.k1 = 0;
+        knobs.k2 = 0;
+        knobs.k3 = 0;
+        knobs.k4 = 0;
+        elastId = "default";
+        render(true, true);
+      });
+    });
+
+    if (shareBtn) {
+      shareBtn.addEventListener("click", async () => {
+        syncUrl();
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          shareBtn.textContent = copy.copiedBtn;
+          shareBtn.classList.add("is-copied");
+          setTimeout(() => {
+            shareBtn.textContent = copy.shareBtn;
+            shareBtn.classList.remove("is-copied");
+          }, 1800);
+        } catch {
+          // URL synced in location bar
+        }
+      });
+    }
+
+    document.addEventListener("wonderland:theme-change", () => {
+      requestAnimationFrame(() => {
+        barrelChart.refreshTheme();
+        phaseChart.refreshTheme();
+        historyChart.refreshTheme();
+      });
+    });
+
+    render(false, false);
+  }
+
+  initSingularityDashboard();
+  document.addEventListener("astro:page-load", initSingularityDashboard);
+</script>
+
+<style>
+  .sd-root {
+    --sd-accent: var(--color-accent);
+    --sd-cog: #3b6ef6;
+    --sd-phys: #d97706;
+    --sd-ok: #15803d;
+    --sd-warn: #c2410c;
+    --sd-surface: color-mix(in oklab, var(--color-glass) 78%, var(--color-bg));
+    --sd-hairline: color-mix(in oklab, var(--color-default) 14%, transparent);
+
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding-bottom: 2.5rem;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  :global(html.dark) .sd-root {
+    --sd-cog: #7aa2ff;
+    --sd-phys: #f59e0b;
+    --sd-ok: #4ade80;
+    --sd-warn: #fb923c;
+    --sd-hairline: color-mix(in oklab, var(--color-default) 16%, transparent);
+  }
+
+  :global(:root[data-color-preset="ocean"]) .sd-root {
+    --sd-accent: #0284c7;
+    --sd-cog: #0f766e;
+    --sd-phys: #c27803;
+  }
+
+  :global(:root.dark[data-color-preset="ocean"]) .sd-root {
+    --sd-accent: #5b8cff;
+    --sd-cog: #2dd4bf;
+    --sd-phys: #fbbf24;
+  }
+
+  .sd-num {
+    font-family: var(--vp-font-family-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sd-card {
+    border: 1px solid var(--color-glass-border);
+    border-radius: 26px;
+    padding: 1.35rem 1.5rem;
+    background-color: color-mix(in oklab, var(--color-article) 90%, var(--color-glass));
+    box-shadow:
+      0 26px 42px -28px var(--color-shadow),
+      inset 0 0 18px var(--color-glow);
+    backdrop-filter: blur(12px);
+  }
+
+  /* Header */
+  .sd-header-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.7rem;
+  }
+
+  .sd-kicker {
+    font-size: 0.74rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-gray);
+    font-weight: 600;
+  }
+
+  .sd-pill {
+    font-size: 0.74rem;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--sd-hairline);
+    background: var(--sd-surface);
+  }
+
+  .sd-pill-accent {
+    border-color: color-mix(in oklab, var(--sd-accent) 45%, transparent);
+    color: var(--sd-accent);
+    font-weight: 600;
+  }
+
+  .sd-title-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  .sd-title {
+    margin: 0 0 0.35rem 0;
+    font-size: clamp(1.65rem, 3vw, 2.3rem);
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+  }
+
+  .sd-subtitle {
+    margin: 0;
+    font-size: 0.94rem;
+    color: var(--color-gray);
+    max-width: 78ch;
+    line-height: 1.6;
+  }
+
+  .sd-metaculus-box {
+    border: 1px dashed var(--sd-hairline);
+    border-radius: 16px;
+    padding: 0.68rem 0.95rem;
+    background: var(--sd-surface);
+    min-width: 215px;
+  }
+
+  .sd-meta-k {
+    font-size: 0.72rem;
+    color: var(--color-gray);
+    font-weight: 600;
+  }
+
+  .sd-meta-v {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin: 0.1rem 0;
+  }
+
+  .sd-meta-note {
+    font-size: 0.72rem;
+    color: var(--color-gray);
+  }
+
+  .sd-cite-link {
+    font-size: 0.75rem;
+    color: var(--sd-accent);
+    text-decoration: none;
+  }
+
+  .sd-sim-banner {
+    margin-top: 0.85rem;
+    padding: 0.48rem 0.85rem;
+    border-radius: 12px;
+    border: 1px solid color-mix(in oklab, var(--sd-accent) 45%, transparent);
+    background: color-mix(in oklab, var(--sd-accent) 10%, transparent);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.83rem;
+  }
+
+  .sd-inline-reset {
+    border: 1px solid var(--sd-accent);
+    color: var(--sd-accent);
+    background: transparent;
+    border-radius: 999px;
+    padding: 0.16rem 0.65rem;
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+
+  /* Hero 3-col Grid */
+  .sd-hero-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.1rem;
+  }
+
+  .sd-kpi-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .sd-card-eyebrow {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--color-gray);
+    letter-spacing: 0.02em;
+  }
+
+  .sd-big-metric-row {
+    display: flex;
+    align-items: baseline;
+    gap: 0.45rem;
+  }
+
+  .sd-big-num {
+    font-family: var(--vp-font-family-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 2.8rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--sd-accent);
+  }
+
+  .sd-big-denom {
+    font-size: 1rem;
+    color: var(--color-gray);
+  }
+
+  .sd-delta-pill {
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.11rem 0.46rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--sd-ok) 18%, transparent);
+    color: var(--sd-ok);
+  }
+
+  .sd-delta-pill.is-neg {
+    background: color-mix(in oklab, var(--sd-warn) 18%, transparent);
+    color: var(--sd-warn);
+  }
+
+  .sd-ci-line {
+    font-size: 0.8rem;
+    color: var(--color-gray);
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+
+  .sd-bottleneck-summary {
+    border: 1px solid var(--sd-hairline);
+    background: var(--sd-surface);
+    border-radius: 14px;
+    padding: 0.62rem 0.78rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.36rem;
+    font-size: 0.75rem;
+  }
+
+  .sd-bs-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--color-gray);
+  }
+
+  .sd-bs-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .sd-bs-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.36rem;
+  }
+
+  .sd-warn-text {
+    color: var(--sd-warn);
+    font-size: 0.73rem;
+  }
+
+  .sd-surplus-text {
+    color: var(--sd-ok);
+    font-size: 0.72rem;
+  }
+
+  .sd-nowrap {
+    white-space: nowrap;
+  }
+
+  .sd-compare-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.58rem;
+    margin-top: auto;
+  }
+
+  .sd-compare-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 0.76rem;
+    margin-bottom: 0.18rem;
+    gap: 0.45rem;
+  }
+
+  .sd-drag-tag,
+  .sd-warn-tag {
+    font-style: normal;
+    font-size: 0.71rem;
+    margin-left: 0.22rem;
+    color: var(--color-gray);
+  }
+
+  .sd-warn-tag {
+    color: var(--sd-warn);
+  }
+
+  .sd-bar-track {
+    position: relative;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--sd-hairline);
+    overflow: hidden;
+  }
+
+  .sd-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 160ms ease;
+  }
+
+  .sd-fill-accent {
+    background: var(--sd-accent);
+  }
+  .sd-fill-cog {
+    background: var(--sd-cog);
+  }
+  .sd-fill-muted {
+    background: color-mix(in oklab, var(--color-default) 48%, transparent);
+  }
+  .sd-fill-outline {
+    background: repeating-linear-gradient(
+      -45deg,
+      color-mix(in oklab, var(--color-default) 32%, transparent),
+      color-mix(in oklab, var(--color-default) 32%, transparent) 4px,
+      transparent 4px,
+      transparent 8px
+    );
+  }
+
+  /* Regime + D3 Phase Space Card */
+  .sd-regime-headline {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+  }
+
+  .sd-regime-badge {
+    font-family: var(--vp-font-family-mono);
+    font-weight: 800;
+    font-size: 1rem;
+    padding: 0.32rem 0.66rem;
+    border-radius: 12px;
+    background: color-mix(in oklab, var(--sd-accent) 16%, transparent);
+    color: var(--sd-accent);
+    border: 1px solid color-mix(in oklab, var(--sd-accent) 40%, transparent);
+    white-space: nowrap;
+  }
+
+  .sd-regime-desc {
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+
+  .sd-track-pills {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+
+  .sd-track-chip {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.55rem;
+    border-radius: 10px;
+    font-size: 0.74rem;
+    background: var(--sd-surface);
+    border: 1px solid var(--sd-hairline);
+    white-space: nowrap;
+  }
+
+  .sd-track-chip strong {
+    margin-left: auto;
+  }
+
+  .sd-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .sd-dot-cog {
+    background: var(--sd-cog);
+  }
+  .sd-dot-phys {
+    background: var(--sd-phys);
+  }
+
+  .sd-phase-host {
+    margin-top: auto;
+  }
+
+  .sd-phase-chart :global(svg) {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  /* Dynamics Card */
+  .sd-dyn-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.65rem;
+  }
+
+  .sd-dyn-stat {
+    background: var(--sd-surface);
+    border: 1px solid var(--sd-hairline);
+    border-radius: 14px;
+    padding: 0.58rem 0.68rem;
+  }
+
+  .sd-dyn-label {
+    font-size: 0.72rem;
+    color: var(--color-gray);
+    line-height: 1.35;
+    min-height: 2.3em;
+  }
+
+  .sd-dyn-val {
+    font-size: 1.45rem;
+    font-weight: 800;
+    margin: 0.14rem 0;
+  }
+
+  .sd-dyn-sub {
+    font-size: 0.69rem;
+    color: var(--color-gray);
+    line-height: 1.35;
+  }
+
+  .sd-ignition-wrap {
+    padding-top: 0.15rem;
+  }
+
+  .sd-ignition-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 0.72rem;
+    color: var(--color-gray);
+    margin-bottom: 0.95rem;
+    gap: 0.35rem;
+  }
+
+  .sd-ignition-track {
+    overflow: visible;
+    height: 10px;
+  }
+
+  .sd-threshold-pin {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 2px;
+    background: var(--sd-accent);
+  }
+
+  .sd-threshold-pin span {
+    position: absolute;
+    top: -15px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.65rem;
+    color: var(--sd-accent);
+    font-weight: 700;
+  }
+
+  .sd-amdahl-box {
+    border: 1px solid var(--sd-hairline);
+    background: var(--sd-surface);
+    border-radius: 14px;
+    padding: 0.58rem 0.74rem;
+    font-size: 0.74rem;
+  }
+
+  .sd-amdahl-title {
+    font-weight: 700;
+    margin-bottom: 0.24rem;
+  }
+
+  .sd-amdahl-nums {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.24rem;
+  }
+
+  .sd-amdahl-note {
+    color: var(--color-gray);
+    font-size: 0.71rem;
+    line-height: 1.4;
+  }
+
+  .sd-kappa-row {
+    margin-top: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid var(--sd-hairline);
+    padding-top: 0.55rem;
+    gap: 0.5rem;
+  }
+
+  .sd-kappa-k {
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+
+  .sd-kappa-sub {
+    font-size: 0.7rem;
+    color: var(--color-gray);
+  }
+
+  .sd-kappa-val {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--sd-phys);
+  }
+
+  /* D3 Charts, Mobile Scroll Affordance & Floating Tooltip */
+  .sd-mobile-scroll-hint {
+    display: none;
+    font-size: 0.71rem;
+    color: var(--color-gray);
+    text-align: right;
+    margin-bottom: 0.3rem;
+  }
+
+  .sd-d3-host {
+    position: relative;
+  }
+
+  .sd-svg-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sd-scroll-fade {
+    display: none;
+    pointer-events: none;
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 8px;
+    width: 34px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--color-article) 92%, var(--color-bg))
+    );
+    opacity: 0;
+    transition: opacity 160ms ease;
+  }
+
+  .sd-d3-host.has-scroll-more .sd-scroll-fade {
+    opacity: 1;
+  }
+
+  .sd-svg-wrap :global(svg.sd-barrel-svg),
+  .sd-svg-wrap :global(svg.sd-history-d3) {
+    width: 100%;
+    min-width: 620px;
+    height: auto;
+    display: block;
+  }
+
+  .sd-tooltip {
+    position: absolute;
+    z-index: 30;
+    pointer-events: none;
+    min-width: 220px;
+    max-width: 305px;
+    padding: 0.65rem 0.8rem;
+    border-radius: 14px;
+    border: 1px solid var(--color-glass-border);
+    background: color-mix(in oklab, var(--color-article) 96%, var(--color-bg));
+    box-shadow: 0 18px 34px -14px rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(12px);
+    font-size: 0.74rem;
+    line-height: 1.45;
+  }
+
+  .sd-tooltip :global(.sd-tt-head) {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.35rem;
+    font-size: 0.78rem;
+  }
+
+  .sd-tooltip :global(.sd-tt-dot) {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+
+  .sd-tooltip :global(.sd-tt-badge) {
+    margin-left: auto;
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.7rem;
+    padding: 0.08rem 0.4rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--sd-accent) 16%, transparent);
+    color: var(--sd-accent);
+    font-weight: 700;
+  }
+
+  .sd-tooltip :global(.sd-tt-mile) {
+    font-size: 0.72rem;
+    color: var(--sd-accent);
+    margin-bottom: 0.32rem;
+    font-weight: 600;
+  }
+
+  .sd-tooltip :global(.sd-tt-grid) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.2rem 0.65rem;
+    align-items: baseline;
+  }
+
+  .sd-tooltip :global(.sd-tt-grid > :nth-child(odd)) {
+    color: var(--color-gray);
+  }
+
+  .sd-tooltip :global(.sd-tt-grid > :nth-child(even)) {
+    text-align: right;
+  }
+
+  .sd-tooltip :global(.sd-tt-foot) {
+    margin-top: 0.38rem;
+    padding-top: 0.32rem;
+    border-top: 1px dashed var(--sd-hairline);
+    font-size: 0.68rem;
+    color: var(--color-gray);
+  }
+
+  .sd-tooltip :global(.sd-tt-tap) {
+    margin-top: 0.3rem;
+    font-size: 0.69rem;
+    font-weight: 700;
+    color: var(--sd-accent);
+  }
+
+  /* Chart Headers & Segmented Controls */
+  .sd-sec-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .sd-sec-title {
+    margin: 0 0 0.22rem 0;
+    font-size: 1.18rem;
+    font-weight: 700;
+  }
+
+  .sd-sec-desc {
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--color-gray);
+    max-width: none;
+    line-height: 1.55;
+  }
+
+  .sd-chart-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .sd-seg {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid var(--sd-hairline);
+    background: var(--sd-surface);
+  }
+
+  .sd-seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--color-gray);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.26rem 0.7rem;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 140ms ease;
+  }
+
+  .sd-seg-btn.is-active {
+    background: var(--sd-accent);
+    color: #fff;
+  }
+
+  .sd-barrel-legend,
+  .sd-hist-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem 1rem;
+    font-size: 0.76rem;
+    color: var(--color-gray);
+    margin-bottom: 0.65rem;
+    align-items: center;
+  }
+
+  .sd-leg-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+  }
+
+  .sd-swatch-box {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+
+  .sd-swatch-leak {
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+    display: inline-block;
+    background: color-mix(in oklab, var(--sd-warn) 18%, transparent);
+    border: 1.2px dashed var(--sd-warn);
+  }
+
+  .sd-whisker-swatch {
+    position: relative;
+    display: inline-block;
+    width: 9px;
+    height: 12px;
+    border-top: 1.6px solid var(--color-default);
+    border-bottom: 1.6px solid var(--color-default);
+    opacity: 0.78;
+  }
+
+  .sd-whisker-swatch::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1.6px;
+    transform: translateX(-50%);
+    background: var(--color-default);
+  }
+
+  .sd-rc-swatch {
+    font-family: var(--vp-font-family-mono);
+    font-weight: 800;
+    color: var(--sd-warn);
+    font-size: 0.82rem;
+    line-height: 1;
+  }
+
+  .sd-line-swatch {
+    width: 16px;
+    height: 3px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  .sd-sw-accent {
+    background: var(--sd-accent);
+  }
+  .sd-sw-bb {
+    width: 20px;
+    height: 2.5px;
+    border-radius: 0;
+    background: repeating-linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--color-default) 72%, transparent) 0 5px,
+      transparent 5px 8px
+    );
+  }
+  .sd-sw-cog {
+    background: var(--sd-cog);
+  }
+  .sd-sw-phys {
+    background: var(--sd-phys);
+  }
+
+  .sd-leg-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.74rem;
+    padding: 0.24rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--sd-hairline);
+    background: transparent;
+    color: var(--color-gray);
+    cursor: pointer;
+    opacity: 0.45;
+    transition: all 140ms ease;
+  }
+
+  .sd-leg-btn.is-on {
+    opacity: 1;
+    color: var(--color-default);
+    background: var(--sd-surface);
+    border-color: color-mix(in oklab, var(--color-default) 24%, transparent);
+  }
+
+  /* Expandable Telemetry Drawer under Barrel Chart */
+  .sd-telemetry-drawer {
+    margin-top: 0.9rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--sd-hairline);
+  }
+
+  .sd-drawer-summary {
+    cursor: pointer;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--sd-accent);
+    margin-bottom: 0.75rem;
+  }
+
+  .sd-tracks-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.15rem;
+  }
+
+  .sd-track-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .sd-track-col-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.48rem 0.8rem;
+    border-radius: 12px;
+    font-size: 0.84rem;
+    font-weight: 700;
+  }
+
+  .sd-col-cog {
+    background: color-mix(in oklab, var(--sd-cog) 14%, transparent);
+    color: var(--sd-cog);
+  }
+
+  .sd-col-phys {
+    background: color-mix(in oklab, var(--sd-phys) 14%, transparent);
+    color: var(--sd-phys);
+  }
+
+  .sd-pillar-block {
+    border: 1px solid var(--sd-hairline);
+    border-radius: 16px;
+    padding: 0.75rem 0.85rem;
+    background: var(--sd-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    transition:
+      border-color 240ms ease,
+      box-shadow 240ms ease;
+  }
+
+  .sd-pillar-block.is-spotlight,
+  .sd-ind-row.is-spotlight {
+    border-color: var(--sd-accent);
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--sd-accent) 28%, transparent);
+  }
+
+  .sd-pillar-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--sd-hairline);
+    padding-bottom: 0.4rem;
+  }
+
+  .sd-pillar-name {
+    font-size: 0.84rem;
+    font-weight: 700;
+  }
+
+  .sd-pillar-score {
+    font-size: 1rem;
+    font-weight: 800;
+  }
+
+  .sd-ind-row {
+    border-radius: 10px;
+    border: 1px solid transparent;
+    transition: border-color 240ms ease;
+  }
+
+  .sd-ind-row[open] {
+    background: color-mix(in oklab, var(--color-default) 5%, transparent);
+    padding: 0.35rem 0.5rem 0.5rem;
+  }
+
+  .sd-ind-summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 0.25rem 0.15rem;
+  }
+
+  .sd-ind-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .sd-ind-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .sd-ind-title-group {
+    display: flex;
+    align-items: center;
+    gap: 0.32rem;
+    flex-wrap: wrap;
+    font-size: 0.8rem;
+  }
+
+  .sd-ind-id {
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--color-gray);
+  }
+
+  .sd-ind-name {
+    font-weight: 600;
+  }
+
+  .sd-mini-tag {
+    font-size: 0.62rem;
+    padding: 0.04rem 0.34rem;
+    border-radius: 999px;
+    border: 1px solid var(--sd-hairline);
+    font-family: var(--vp-font-family-mono);
+  }
+
+  .sd-tag-m {
+    color: var(--sd-ok);
+    border-color: color-mix(in oklab, var(--sd-ok) 35%, transparent);
+  }
+  .sd-tag-e {
+    color: var(--sd-phys);
+    border-color: color-mix(in oklab, var(--sd-phys) 35%, transparent);
+  }
+  .sd-tag-bb {
+    color: var(--sd-cog);
+    border-color: color-mix(in oklab, var(--sd-cog) 35%, transparent);
+  }
+
+  .sd-ind-metrics {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-left: auto;
+  }
+
+  .sd-raw-val {
+    font-size: 0.75rem;
+    color: var(--color-gray);
+  }
+
+  .sd-ind-score {
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  .sd-lev-badge {
+    font-size: 0.69rem;
+    padding: 0.06rem 0.4rem;
+    border-radius: 999px;
+    border: 1px solid var(--sd-hairline);
+    color: var(--color-gray);
+  }
+
+  .sd-lev-badge.is-bottleneck {
+    border-color: color-mix(in oklab, var(--sd-warn) 55%, transparent);
+    background: color-mix(in oklab, var(--sd-warn) 14%, transparent);
+    color: var(--sd-warn);
+    font-weight: 700;
+  }
+
+  .sd-ind-detail {
+    margin-top: 0.4rem;
+    padding-top: 0.4rem;
+    border-top: 1px dashed var(--sd-hairline);
+    font-size: 0.76rem;
+    color: var(--color-gray);
+    line-height: 1.55;
+  }
+
+  .sd-ind-detail p {
+    margin: 0 0 0.38rem 0;
+    color: var(--color-default);
+  }
+
+  .sd-detail-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .sd-cite-chip {
+    display: inline-block;
+    font-size: 0.71rem;
+    padding: 0.08rem 0.44rem;
+    margin-right: 0.32rem;
+    margin-top: 0.14rem;
+    border-radius: 999px;
+    border: 1px solid var(--sd-hairline);
+    color: var(--sd-accent);
+    text-decoration: none;
+  }
+
+  /* Sandbox */
+  .sd-sandbox-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .sd-btn-tool {
+    border: 1px solid var(--sd-hairline);
+    background: var(--sd-surface);
+    color: var(--color-default);
+    border-radius: 999px;
+    padding: 0.34rem 0.82rem;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 140ms ease;
+  }
+
+  .sd-btn-tool:hover {
+    border-color: var(--sd-accent);
+    color: var(--sd-accent);
+  }
+
+  .sd-btn-tool.is-copied {
+    border-color: var(--sd-ok);
+    color: var(--sd-ok);
+  }
+
+  /* Live In-Viewport Sandbox Readout Strip */
+  .sd-sandbox-readout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem 0.95rem;
+    padding: 0.62rem 0.95rem;
+    border-radius: 14px;
+    border: 1px solid color-mix(in oklab, var(--sd-accent) 28%, var(--sd-hairline));
+    background: color-mix(in oklab, var(--sd-accent) 6%, var(--sd-surface));
+    margin-bottom: 0.85rem;
+  }
+
+  .sd-sr-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.36rem;
+    font-size: 0.78rem;
+  }
+
+  .sd-sr-k {
+    color: var(--color-gray);
+    font-size: 0.74rem;
+  }
+
+  .sd-sr-v {
+    font-size: 0.92rem;
+    font-weight: 800;
+  }
+
+  .sd-sr-accent {
+    color: var(--sd-accent);
+    font-size: 1.05rem;
+  }
+
+  .sd-sr-sep {
+    width: 1px;
+    height: 14px;
+    background: var(--sd-hairline);
+  }
+
+  .sd-sub-label {
+    font-size: 0.77rem;
+    font-weight: 700;
+    color: var(--color-gray);
+    margin: 0.75rem 0 0.42rem;
+  }
+
+  .sd-preset-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .sd-preset-btn {
+    text-align: left;
+    border: 1px solid var(--sd-hairline);
+    border-radius: 14px;
+    padding: 0.62rem 0.78rem;
+    background: var(--sd-surface);
+    color: var(--color-default);
+    cursor: pointer;
+    transition: all 140ms ease;
+  }
+
+  .sd-preset-btn:hover {
+    border-color: color-mix(in oklab, var(--sd-accent) 45%, var(--sd-hairline));
+  }
+
+  .sd-preset-btn.is-active {
+    border-color: var(--sd-accent);
+    background: color-mix(in oklab, var(--sd-accent) 13%, var(--sd-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sd-accent) 35%, transparent);
+  }
+
+  .sd-preset-title {
+    font-size: 0.81rem;
+    font-weight: 700;
+    margin-bottom: 0.14rem;
+  }
+
+  .sd-preset-btn.is-active .sd-preset-title {
+    color: var(--sd-accent);
+  }
+
+  .sd-preset-tag {
+    font-size: 0.71rem;
+    color: var(--color-gray);
+    line-height: 1.35;
+  }
+
+  .sd-narrative-box {
+    margin-top: 0.68rem;
+    padding: 0.68rem 0.9rem;
+    border-radius: 12px;
+    background: var(--sd-surface);
+    border-left: 3px solid var(--sd-accent);
+    font-size: 0.82rem;
+    line-height: 1.6;
+  }
+
+  .sd-knobs-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.85rem;
+  }
+
+  .sd-knob-card {
+    border: 1px solid var(--sd-hairline);
+    border-radius: 14px;
+    padding: 0.68rem 0.85rem;
+    background: var(--sd-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .sd-knob-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .sd-knob-code {
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.71rem;
+    font-weight: 800;
+    padding: 0.1rem 0.38rem;
+    border-radius: 6px;
+    background: color-mix(in oklab, var(--sd-accent) 16%, transparent);
+    color: var(--sd-accent);
+    margin-right: 0.35rem;
+  }
+
+  .sd-knob-name {
+    font-size: 0.81rem;
+    font-weight: 700;
+  }
+
+  .sd-knob-val {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--sd-accent);
+  }
+
+  .sd-range-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    padding: 0.1rem 0;
+  }
+
+  .sd-range {
+    width: 100%;
+    height: 6px;
+    appearance: none;
+    -webkit-appearance: none;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--color-default) 16%, transparent) 0%,
+      color-mix(in oklab, var(--color-default) 16%, transparent) 49.4%,
+      var(--sd-accent) 49.4%,
+      var(--sd-accent) 50.6%,
+      color-mix(in oklab, var(--color-default) 16%, transparent) 50.6%,
+      color-mix(in oklab, var(--color-default) 16%, transparent) 100%
+    );
+    accent-color: var(--sd-accent);
+    cursor: pointer;
+    border: none;
+    margin: 0.35rem 0 0.15rem;
+  }
+
+  .sd-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--sd-accent);
+    border: 2px solid var(--color-article);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  }
+
+  .sd-range::-moz-range-thumb {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--sd-accent);
+    border: 2px solid var(--color-article);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  }
+
+  .sd-range-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.64rem;
+    color: var(--color-gray);
+    opacity: 0.85;
+    padding: 0 2px;
+  }
+
+  .sd-tick-zero {
+    font-weight: 700;
+    color: var(--color-default);
+  }
+
+  .sd-knob-hint {
+    font-size: 0.71rem;
+    color: var(--color-gray);
+    line-height: 1.4;
+  }
+
+  .sd-elast-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.48rem;
+  }
+
+  .sd-elast-btn {
+    border: 1px solid var(--sd-hairline);
+    border-radius: 999px;
+    padding: 0.34rem 0.8rem;
+    background: var(--sd-surface);
+    color: var(--color-default);
+    font-size: 0.77rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    transition: all 140ms ease;
+  }
+
+  .sd-elast-btn:hover {
+    border-color: color-mix(in oklab, var(--sd-accent) 45%, var(--sd-hairline));
+  }
+
+  .sd-elast-btn.is-active {
+    border-color: var(--sd-accent);
+    background: color-mix(in oklab, var(--sd-accent) 14%, var(--sd-surface));
+    color: var(--sd-accent);
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sd-accent) 32%, transparent);
+  }
+
+  .sd-elast-desc {
+    margin-top: 0.42rem;
+    font-size: 0.76rem;
+    color: var(--color-gray);
+  }
+
+  /* Lower Two-Column Row */
+  .sd-two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.15rem;
+  }
+
+  .sd-gate-group {
+    margin-top: 0.85rem;
+  }
+
+  .sd-gate-head {
+    font-size: 0.83rem;
+    font-weight: 700;
+    margin-bottom: 0.45rem;
+  }
+
+  .sd-gate-head.is-terminal {
+    color: var(--sd-ok);
+  }
+
+  .sd-gate-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.38rem;
+  }
+
+  :global(.sd-gate-item) {
+    display: grid;
+    grid-template-columns: 1.35rem 1fr auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.42rem 0.68rem;
+    border-radius: 10px;
+    background: var(--sd-surface);
+    border: 1px solid var(--sd-hairline);
+    font-size: 0.77rem;
+  }
+
+  :global(.sd-gate-item.is-pass) {
+    border-color: color-mix(in oklab, var(--sd-ok) 45%, transparent);
+    background: color-mix(in oklab, var(--sd-ok) 10%, transparent);
+  }
+
+  :global(.sd-gate-status) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.15rem;
+    height: 1.15rem;
+    border-radius: 5px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    background: color-mix(in oklab, var(--color-default) 8%, transparent);
+    color: var(--color-gray);
+  }
+
+  :global(.sd-gate-item.is-pass .sd-gate-status) {
+    background: color-mix(in oklab, var(--sd-ok) 22%, transparent);
+    color: var(--sd-ok);
+  }
+
+  :global(.sd-gate-vals) {
+    font-size: 0.73rem;
+    color: var(--color-gray);
+    white-space: nowrap;
+  }
+
+  .sd-hysteresis-note {
+    margin-top: 0.45rem;
+    font-size: 0.72rem;
+    color: var(--color-gray);
+    padding-left: 0.55rem;
+    border-left: 2px solid var(--sd-hairline);
+    line-height: 1.5;
+  }
+
+  .sd-counter-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.62rem;
+    margin-top: 0.8rem;
+  }
+
+  .sd-counter-item {
+    border: 1px solid var(--sd-hairline);
+    border-radius: 14px;
+    padding: 0.68rem 0.82rem;
+    background: var(--sd-surface);
+  }
+
+  .sd-counter-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.24rem;
+  }
+
+  .sd-counter-title {
+    margin: 0;
+    font-size: 0.83rem;
+    font-weight: 700;
+  }
+
+  .sd-counter-badge {
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.69rem;
+    padding: 0.1rem 0.44rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--sd-warn) 14%, transparent);
+    color: var(--sd-warn);
+    font-weight: 700;
+  }
+
+  .sd-counter-detail {
+    margin: 0 0 0.28rem 0;
+    font-size: 0.77rem;
+    color: var(--color-gray);
+    line-height: 1.55;
+  }
+
+  /* Methodology Accordion & Semantic HTML Math */
+  .sd-method-summary {
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 0.93rem;
+    padding: 0.15rem 0;
+    color: var(--sd-accent);
+  }
+
+  .sd-method-body {
+    margin-top: 0.95rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    font-size: 0.82rem;
+    line-height: 1.6;
+  }
+
+  .sd-method-body h3 {
+    margin: 0.55rem 0 0.18rem;
+    font-size: 0.98rem;
+  }
+
+  .sd-formula-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .sd-formula-card {
+    border: 1px solid var(--sd-hairline);
+    border-radius: 14px;
+    padding: 0.75rem 0.92rem;
+    background: var(--sd-surface);
+  }
+
+  .sd-formula-name {
+    font-weight: 700;
+    font-size: 0.82rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .sd-math-expr {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.28rem;
+    font-family: "Cambria Math", "Latin Modern Math", "STIX Two Math", Georgia, serif;
+    font-size: 0.92rem;
+    padding: 0.42rem 0.62rem;
+    border-radius: 10px;
+    background: color-mix(in oklab, var(--color-default) 6%, transparent);
+    margin-bottom: 0.45rem;
+    overflow-x: auto;
+  }
+
+  .sd-math-expr var {
+    font-style: italic;
+  }
+
+  .sd-frac {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    vertical-align: middle;
+    line-height: 1.15;
+    font-size: 0.86em;
+    padding: 0 0.18rem;
+  }
+
+  .sd-frac > span:first-child {
+    border-bottom: 1px solid color-mix(in oklab, var(--color-default) 55%, transparent);
+    padding: 0 0.2rem 0.08rem;
+  }
+
+  .sd-frac > span:last-child {
+    padding: 0.08rem 0.2rem 0;
+  }
+
+  .sd-formula-card p {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--color-gray);
+  }
+
+  .sd-retired-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .sd-retired-item {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem 0.75rem;
+    align-items: center;
+    padding: 0.52rem 0.8rem;
+    border-radius: 12px;
+    background: var(--sd-surface);
+    border: 1px solid var(--sd-hairline);
+    font-size: 0.78rem;
+  }
+
+  .sd-retired-peak {
+    font-size: 0.72rem;
+    padding: 0.08rem 0.48rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--sd-warn) 14%, transparent);
+    color: var(--sd-warn);
+    font-weight: 700;
+  }
+
+  .sd-retired-arrow {
+    color: var(--color-default);
+  }
+
+  .sd-sources-list {
+    margin: 0;
+    padding-left: 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.36rem;
+    font-size: 0.77rem;
+  }
+
+  .sd-sources-list a {
+    color: var(--sd-accent);
+    text-decoration: none;
+  }
+  .sd-sources-list a:hover {
+    text-decoration: underline;
+  }
+  .sd-src-note {
+    color: var(--color-gray);
+  }
+
+  @media (max-width: 1024px) {
+    .sd-hero-grid,
+    .sd-tracks-columns,
+    .sd-two-col,
+    .sd-formula-grid {
+      grid-template-columns: 1fr;
+    }
+    .sd-preset-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 760px) {
+    .sd-mobile-scroll-hint {
+      display: block;
+    }
+    .sd-scroll-fade {
+      display: block;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .sd-title-row,
+    .sd-knobs-grid,
+    .sd-preset-grid {
+      grid-template-columns: 1fr;
+    }
+    .sd-card {
+      padding: 1.05rem 1rem;
+      border-radius: 20px;
+    }
+    .sd-sr-sep {
+      display: none;
+    }
+  }
+</style>
