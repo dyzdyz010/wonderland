@@ -1099,8 +1099,8 @@ export const SOURCES: readonly SourceEntry[] = [
     date: "2026-11",
     url: "https://www.metaculus.com/questions/5121/date-of-artificial-general-intelligence/",
     note: {
-      zh: "社区预测中位数自 2022 年 2056 压缩至 2030–2033（仅作外部非因果参考）。",
-      en: "Community median compressed from 2056 (2022) to 2030–2033 (external non-causal reference).",
+      zh: "预测社区综合给出的 AGI 50% 概率实现年份已从 2022 年的 2056 年前移至 2030–2033 年（外部预测对照，不参与本模型计分）。",
+      en: "Community 50%-probability AGI arrival year moved from 2056 (in 2022) to 2030–2033 (external reference, not used in index scoring).",
     },
   },
   {

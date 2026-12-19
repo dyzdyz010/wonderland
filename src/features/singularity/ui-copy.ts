@@ -48,8 +48,8 @@ export const UI_COPY = {
     title: "AI 奇点仪表盘",
     subtitle:
       "以「认知研发 × 物理经济」双轨木桶模型与递归动力学指标，持续追踪前沿 AI 迈向技术奇点的结构性进展。",
-    metaculusLabel: "Metaculus AGI 中位数",
-    metaculusNote: "2029 前 ~25% · 社区预测参考",
+    metaculusLabel: "Metaculus 社区预测 AGI 实现年份",
+    metaculusNote: "50% 概率中位年份 · 2029 年前实现概率 ~25%",
     globalLabel: "综合木桶水位（全局就绪度）",
     globalQmcPrefix: "90% 置信区间",
     arithmeticLabel: "算术均值 M₁",
@@ -117,8 +117,8 @@ export const UI_COPY = {
     title: "AI Singularity Dashboard",
     subtitle:
       "Tracking structural progress toward technological singularity through a Cognitive × Physical bottleneck barrel model and recursive R&D dynamics.",
-    metaculusLabel: "Metaculus AGI Median",
-    metaculusNote: "~25% by 2029 · Community forecast",
+    metaculusLabel: "Metaculus Forecast: AGI Arrival Year",
+    metaculusNote: "50% median year · ~25% probability before 2029",
     globalLabel: "Composite Waterline (Global Readiness)",
     globalQmcPrefix: "90% CI",
     arithmeticLabel: "Arithmetic Mean M₁",
