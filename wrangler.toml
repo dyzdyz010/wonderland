@@ -2,11 +2,12 @@ name = "wonderland"
 account_id = "8bafdbd1f2d967917dbc0a67156266fa"
 compatibility_date = "2025-04-28"
 compatibility_flags = ["nodejs_compat"]
-main = "dist/_worker.js/index.js"
+main = "worker.ts"
 
 [assets]
 directory = "./dist"
 binding = "ASSETS"
+run_worker_first = true
 
 # [[d1_databases]]
 # binding = "DB"                  # 代码里用 env.DB 访问
