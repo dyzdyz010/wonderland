@@ -21,6 +21,7 @@ import type {
   IndicatorId,
   QmcSummary,
   RegimeClassification,
+  ScoreLogEntry,
 } from "./types";
 
 // Keep d3-transition active through Vite/Rollup tree-shaking and coordinate a single shared transition
@@ -1376,6 +1377,263 @@ export function createHistoryChart(
     update,
     refreshTheme() {
       if (lastArgs) update(lastArgs.history, lastArgs.vis);
+    },
+  };
+}
+
+export function createScoreLogChart(
+  root: HTMLElement,
+  container: HTMLElement,
+  tooltip: HTMLElement,
+  locale: Locale,
+) {
+  let lastLog: readonly ScoreLogEntry[] | null = null;
+  const svg = select(container).append("svg").attr("class", "sd-svg").attr("role", "img");
+  const g = svg.append("g");
+  const gGrid = g.append("g");
+  const gArea = g.append("g");
+  const gLines = g.append("g");
+  const gPoints = g.append("g");
+  const gCross = g.append("g").style("display", "none");
+  const crossLine = gCross.append("line").attr("stroke-width", 1).attr("stroke-dasharray", "3 3");
+  const crossDotG = gCross.append("circle").attr("r", 5.5).attr("stroke-width", 2);
+  const crossDotC = gCross.append("circle").attr("r", 4).attr("stroke-width", 1.5);
+  const crossDotP = gCross.append("circle").attr("r", 4).attr("stroke-width", 1.5);
+  const overlay = g.append("rect").attr("fill", "transparent").style("cursor", "crosshair");
+
+  const pad = { top: 24, right: 34, bottom: 42, left: 48 };
+  const height = 248;
+
+  function update(entries: readonly ScoreLogEntry[]) {
+    lastLog = entries;
+    if (entries.length === 0) return;
+
+    const th = readThemeColors(root);
+    const parentW = container.clientWidth || 720;
+    const width = Math.max(parentW, Math.max(540, entries.length * 64 + pad.left + pad.right > 960 ? 960 : 540));
+    const iw = width - pad.left - pad.right;
+    const ih = height - pad.top - pad.bottom;
+
+    svg
+      .attr("viewBox", `0 0 ${width} ${height}`)
+      .attr("width", width)
+      .attr("height", height)
+      .style("width", `${width}px`)
+      .style("height", `${height}px`)
+      .attr(
+        "aria-label",
+        locale === "zh" ? "每日更新历史评分变化折线图" : "Daily telemetry score changelog chart",
+      );
+    g.attr("transform", `translate(${pad.left},${pad.top})`);
+    overlay.attr("width", iw).attr("height", ih);
+
+    // Build evenly spaced index scale so sparse initial updates look crisp & dense daily logs stay legible
+    const n = entries.length;
+    const x = scaleLinear()
+      .domain(n === 1 ? [-0.5, 0.5] : [-0.2, n - 0.8])
+      .range([0, iw]);
+
+    const vals = entries.flatMap((d) => [d.sGlobal, d.sCog, d.sPhys]);
+    const minV = Math.min(...vals);
+    const maxV = Math.max(...vals);
+    const span = Math.max(6, maxV - minV);
+    const yMin = Math.max(0, Math.floor((minV - span * 0.22) / 5) * 5);
+    const yMax = Math.min(100, Math.ceil((maxV + span * 0.24) / 5) * 5);
+    const y = scaleLinear().domain([yMin, Math.max(yMin + 10, yMax)]).range([ih, 0]);
+
+    const tickCount = 4;
+    const yTicks = y.ticks(tickCount);
+
+    gGrid.selectAll("*").remove();
+    yTicks.forEach((tk) => {
+      gGrid
+        .append("line")
+        .attr("x1", 0)
+        .attr("x2", iw)
+        .attr("y1", y(tk))
+        .attr("y2", y(tk))
+        .attr("stroke", th.grid)
+        .attr("stroke-width", 1);
+      gGrid
+        .append("text")
+        .attr("x", -10)
+        .attr("y", y(tk) + 4)
+        .attr("text-anchor", "end")
+        .attr("fill", th.muted)
+        .attr("font-size", "10.8px")
+        .attr("font-family", "var(--vp-font-family-mono)")
+        .text(tk);
+    });
+
+    // Subtle baseline area under S_global
+    gArea.selectAll("*").remove();
+    const areaGen = area<ScoreLogEntry>()
+      .x((_, i) => x(i))
+      .y0(ih)
+      .y1((d) => y(d.sGlobal))
+      .curve(curveMonotoneX);
+    gArea
+      .append("path")
+      .datum(entries as ScoreLogEntry[])
+      .attr("d", areaGen)
+      .attr("fill", th.accent)
+      .attr("fill-opacity", th.isDark ? 0.14 : 0.08);
+
+    gLines.selectAll("*").remove();
+    const drawSeries = (
+      getter: (d: ScoreLogEntry) => number,
+      color: string,
+      strokeWidth: number,
+      dash: string | null,
+    ) => {
+      const l = line<ScoreLogEntry>()
+        .x((_, i) => x(i))
+        .y((d) => y(getter(d)))
+        .curve(curveMonotoneX);
+      const path = gLines
+        .append("path")
+        .datum(entries as ScoreLogEntry[])
+        .attr("fill", "none")
+        .attr("stroke", color)
+        .attr("stroke-width", strokeWidth)
+        .attr("stroke-linecap", "round")
+        .attr("d", l);
+      if (dash) path.attr("stroke-dasharray", dash);
+    };
+
+    drawSeries((d) => d.sCog, th.cog, 1.8, "4 3");
+    drawSeries((d) => d.sPhys, th.phys, 1.8, "4 3");
+    drawSeries((d) => d.sGlobal, th.accent, 2.7, null);
+
+    gPoints.selectAll("*").remove();
+    const labelStep = Math.max(1, Math.ceil(n / 8));
+
+    entries.forEach((pt, i) => {
+      const cx = x(i);
+      const isLast = i === n - 1;
+      const isChanged = pt.changed !== false;
+
+      if (isChanged || isLast) {
+        gPoints
+          .append("circle")
+          .attr("cx", cx)
+          .attr("cy", y(pt.sGlobal))
+          .attr("r", isLast ? 5.2 : 4.2)
+          .attr("fill", isLast ? th.accent : th.cardBg)
+          .attr("stroke", th.accent)
+          .attr("stroke-width", 2.2);
+
+        gPoints
+          .append("circle")
+          .attr("cx", cx)
+          .attr("cy", y(pt.sCog))
+          .attr("r", 3)
+          .attr("fill", th.cog);
+
+        gPoints
+          .append("circle")
+          .attr("cx", cx)
+          .attr("cy", y(pt.sPhys))
+          .attr("r", 3)
+          .attr("fill", th.phys);
+      }
+
+      if (n <= 10 || i === 0 || isLast || i % labelStep === 0) {
+        gPoints
+          .append("text")
+          .attr("x", cx)
+          .attr("y", Math.max(11, y(pt.sGlobal) - 10))
+          .attr("text-anchor", "middle")
+          .attr("fill", th.accent)
+          .attr("font-size", "11px")
+          .attr("font-weight", 700)
+          .attr("font-family", "var(--vp-font-family-mono)")
+          .text(pt.sGlobal.toFixed(1));
+
+        gPoints
+          .append("text")
+          .attr("x", cx)
+          .attr("y", ih + 19)
+          .attr("text-anchor", "middle")
+          .attr("fill", th.text)
+          .attr("opacity", 0.85)
+          .attr("font-size", "10.4px")
+          .attr("font-family", "var(--vp-font-family-mono)")
+          .text(pt.date.slice(5)); // MM-DD
+      }
+      if (i === 0 || isLast) {
+        gPoints
+          .append("text")
+          .attr("x", cx)
+          .attr("y", ih + 33)
+          .attr("text-anchor", "middle")
+          .attr("fill", th.muted)
+          .attr("font-size", "9.5px")
+          .attr("font-family", "var(--vp-font-family-mono)")
+          .text(pt.date.slice(0, 4));
+      }
+    });
+
+    crossLine.attr("stroke", th.muted).attr("y1", 0).attr("y2", ih);
+    crossDotG.attr("fill", th.accent).attr("stroke", th.bg);
+    crossDotC.attr("fill", th.cog).attr("stroke", th.bg);
+    crossDotP.attr("fill", th.phys).attr("stroke", th.bg);
+
+    const inspectAt = (ev: MouseEvent) => {
+      const [mx] = pointer(ev, overlay.node());
+      const rawIdx = Math.round(x.invert(mx));
+      const idx = Math.max(0, Math.min(n - 1, rawIdx));
+      const pt = entries[idx];
+      const prev = idx > 0 ? entries[idx - 1] : null;
+      const cx = x(idx);
+      const delta = prev ? pt.sGlobal - prev.sGlobal : 0;
+      const deltaStr =
+        prev === null
+          ? locale === "zh"
+            ? "基准"
+            : "Baseline"
+          : `${delta >= 0 ? "+" : ""}${delta.toFixed(2)}`;
+
+      gCross.style("display", null);
+      crossLine.attr("x1", cx).attr("x2", cx);
+      crossDotG.attr("cx", cx).attr("cy", y(pt.sGlobal));
+      crossDotC.attr("cx", cx).attr("cy", y(pt.sCog));
+      crossDotP.attr("cx", cx).attr("cy", y(pt.sPhys));
+
+      tooltip.innerHTML = `
+        <div class="sd-tt-head">
+          <strong>${pt.date}</strong>
+          <span class="sd-tt-badge">${deltaStr}</span>
+        </div>
+        <div class="sd-tt-mile">${pt.note[locale]}</div>
+        <div class="sd-tt-grid">
+          <span>${locale === "zh" ? "综合水位" : "Global"}</span>
+          <strong class="sd-num" style="color:${th.accent}">${pt.sGlobal.toFixed(2)}</strong>
+          <span>S<sub>cog</sub> / S<sub>phys</sub></span>
+          <strong class="sd-num">${pt.sCog.toFixed(2)} / ${pt.sPhys.toFixed(2)}</strong>
+        </div>
+      `;
+      tooltip.hidden = false;
+      positionTooltip(tooltip, container.parentElement ?? container, ev.clientX, ev.clientY);
+    };
+
+    overlay
+      .on("mouseenter", () => {
+        gCross.style("display", null);
+        tooltip.hidden = false;
+      })
+      .on("mouseleave", () => {
+        gCross.style("display", "none");
+        tooltip.hidden = true;
+      })
+      .on("mousemove", (ev: MouseEvent) => inspectAt(ev))
+      .on("click", (ev: MouseEvent) => inspectAt(ev));
+  }
+
+  return {
+    update,
+    refreshTheme() {
+      if (lastLog) update(lastLog);
     },
   };
 }

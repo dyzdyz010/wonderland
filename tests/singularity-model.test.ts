@@ -10,6 +10,7 @@ import {
   INDICATORS,
   PILLARS,
   SCENARIO_PRESETS,
+  SCORE_LOG,
   SOURCES,
 } from "../src/features/singularity/data";
 import {
@@ -54,6 +55,30 @@ describe("Singularity Telemetry Data Schema", () => {
     expect(latest.period).toBe(BASELINE_PERIOD);
     expect(latest.telemetryPhase).toBe("full");
     expect(telemetry.historicalSnapshots.length).toBeGreaterThanOrEqual(5);
+  });
+
+  test("scoreLog is chronological, bounded [0,100], and latest entry matches live baseline scores", () => {
+    expect(SCORE_LOG.length).toBeGreaterThanOrEqual(1);
+    for (let i = 0; i < SCORE_LOG.length; i++) {
+      const e = SCORE_LOG[i];
+      expect(e.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(e.sGlobal).toBeGreaterThanOrEqual(0);
+      expect(e.sGlobal).toBeLessThanOrEqual(100);
+      expect(e.sCog).toBeGreaterThanOrEqual(0);
+      expect(e.sCog).toBeLessThanOrEqual(100);
+      expect(e.sPhys).toBeGreaterThanOrEqual(0);
+      expect(e.sPhys).toBeLessThanOrEqual(100);
+      if (i > 0) {
+        expect(e.date > SCORE_LOG[i - 1].date).toBe(true);
+      }
+    }
+
+    const last = SCORE_LOG[SCORE_LOG.length - 1];
+    const base = evaluateSnapshot(BASELINE_RAW, INDICATORS, PILLARS, DEFAULT_ELASTICITY);
+    expect(last.date).toBe(BASELINE_DATE);
+    expect(Math.abs(last.sGlobal - base.sGlobal)).toBeLessThan(0.05);
+    expect(Math.abs(last.sCog - base.sCog)).toBeLessThan(0.05);
+    expect(Math.abs(last.sPhys - base.sPhys)).toBeLessThan(0.05);
   });
 });
 

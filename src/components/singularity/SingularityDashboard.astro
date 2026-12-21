@@ -16,6 +16,7 @@ import {
   PILLARS,
   RETIRED_BENCHMARKS,
   SCENARIO_PRESETS,
+  SCORE_LOG,
   SOURCES,
 } from "../../features/singularity/data";
 import {
@@ -591,6 +592,70 @@ const initPhysInd = indById[initPhysBn.id];
     </div>
   </section>
 
+  <!-- ==================== LAYER 2C: DAILY SCORE CHANGELOG ==================== -->
+  <section class="sd-card sd-section">
+    <div class="sd-sec-head">
+      <div>
+        <h2 class="sd-sec-title">
+          {locale === "zh" ? "更新评分变化记录" : "Telemetry Score Changelog"}
+        </h2>
+        <p class="sd-sec-desc">
+          {
+            locale === "zh"
+              ? "每次核实一手信源并更新 telemetry.json 后自动追加一条评分快照，记录综合水位与双轨分数演进（悬停或点按圆点可查看当次变更说明）。"
+              : "Appended whenever verified primary-source updates land in telemetry.json, tracking composite and dual-track score changes over time."
+          }
+        </p>
+      </div>
+      <div class="sd-hist-toggles">
+        <span class="sd-leg-btn is-on" style="cursor:default">
+          <i class="sd-line-swatch sd-sw-accent" />S<sub>global</sub>
+        </span>
+        <span class="sd-leg-btn is-on" style="cursor:default">
+          <i class="sd-line-swatch sd-sw-cog" />S<sub>cog</sub>
+        </span>
+        <span class="sd-leg-btn is-on" style="cursor:default">
+          <i class="sd-line-swatch sd-sw-phys" />S<sub>phys</sub>
+        </span>
+      </div>
+    </div>
+
+    <div class="sd-mobile-scroll-hint">{c.scrollHint}</div>
+    <div class="sd-d3-host" data-scroll-host>
+      <div id="sd-scorelog-chart" class="sd-svg-wrap" data-scroll-wrap></div>
+      <div class="sd-scroll-fade" aria-hidden="true"></div>
+      <div class="sd-tooltip" id="sd-scorelog-tip" hidden></div>
+    </div>
+
+    <ul class="sd-scorelog-list">
+      {
+        SCORE_LOG.map((entry, idx) => ({ entry, prev: idx > 0 ? SCORE_LOG[idx - 1] : null }))
+          .reverse()
+          .slice(0, 6)
+          .map(({ entry, prev }) => {
+            const delta = prev ? entry.sGlobal - prev.sGlobal : null;
+            return (
+              <li class="sd-scorelog-item">
+                <span class="sd-sl-date sd-num">{entry.date}</span>
+                <span class="sd-sl-score sd-num">
+                  <strong>{entry.sGlobal.toFixed(2)}</strong>
+                  {delta !== null ? (
+                    <span class:list={["sd-sl-delta", delta >= 0 ? "is-pos" : "is-neg"]}>
+                      {delta >= 0 ? "+" : ""}
+                      {delta.toFixed(2)}
+                    </span>
+                  ) : (
+                    <span class="sd-sl-delta">{locale === "zh" ? "基准" : "Base"}</span>
+                  )}
+                </span>
+                <span class="sd-sl-note">{entry.note[locale]}</span>
+              </li>
+            );
+          })
+      }
+    </ul>
+  </section>
+
   <!-- ==================== LAYER 3A: INTERACTIVE SANDBOX ==================== -->
   <section class="sd-card sd-section sd-sandbox-card">
     <div class="sd-sec-head">
@@ -939,6 +1004,7 @@ const initPhysInd = indById[initPhysBn.id];
     INDICATORS,
     PILLARS,
     SCENARIO_PRESETS,
+    SCORE_LOG,
   } from "../../features/singularity/data";
   import {
     applyMacroKnobs,
@@ -953,6 +1019,7 @@ const initPhysInd = indById[initPhysBn.id];
     createBarrelChart,
     createHistoryChart,
     createPhaseSpaceChart,
+    createScoreLogChart,
     formatRawShort,
     type BarrelSortMode,
     type BarrelViewMode,
@@ -1057,6 +1124,8 @@ const initPhysInd = indById[initPhysBn.id];
     const phaseTip = qs("#sd-phase-tip")!;
     const histEl = qs("#sd-history-chart")!;
     const histTip = qs("#sd-history-tip")!;
+    const scoreLogEl = qs("#sd-scorelog-chart")!;
+    const scoreLogTip = qs("#sd-scorelog-tip")!;
 
     const flashHighlight = (el: HTMLElement) => {
       el.classList.remove("is-spotlight");
@@ -1087,6 +1156,8 @@ const initPhysInd = indById[initPhysBn.id];
     });
     const phaseChart = createPhaseSpaceChart(root, phaseEl, phaseTip, locale);
     const historyChart = createHistoryChart(root, histEl, histTip, locale);
+    const scoreLogChart = createScoreLogChart(root, scoreLogEl, scoreLogTip, locale);
+    scoreLogChart.update(SCORE_LOG);
 
     // Parse URL query params and match back to presets
     const params = new URLSearchParams(window.location.search);
@@ -1434,6 +1505,7 @@ const initPhysInd = indById[initPhysBn.id];
         barrelChart.refreshTheme();
         phaseChart.refreshTheme();
         historyChart.refreshTheme();
+        scoreLogChart.refreshTheme();
       });
     });
 
@@ -3049,7 +3121,70 @@ const initPhysInd = indById[initPhysBn.id];
     }
   }
 
+  .sd-scorelog-list {
+    list-style: none;
+    margin: 0.75rem 0 0;
+    padding: 0.7rem 0 0;
+    border-top: 1px dashed var(--sd-hairline);
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .sd-scorelog-item {
+    display: grid;
+    grid-template-columns: 6.2rem 7.8rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.65rem;
+    font-size: 0.84rem;
+    line-height: 1.45;
+  }
+
+  .sd-sl-date {
+    color: var(--color-gray);
+    font-size: 0.79rem;
+  }
+
+  .sd-sl-score {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.84rem;
+  }
+
+  .sd-sl-delta {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.08rem 0.42rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--color-default) 8%, transparent);
+    color: var(--color-gray);
+  }
+
+  .sd-sl-delta.is-pos {
+    color: var(--sd-ok);
+    background: color-mix(in oklab, var(--sd-ok) 13%, transparent);
+  }
+
+  .sd-sl-delta.is-neg {
+    color: var(--sd-warn);
+    background: color-mix(in oklab, var(--sd-warn) 13%, transparent);
+  }
+
+  .sd-sl-note {
+    color: var(--color-default);
+    opacity: 0.88;
+  }
+
   @media (max-width: 720px) {
+    .sd-scorelog-item {
+      grid-template-columns: 5.8rem 1fr;
+      gap: 0.2rem 0.5rem;
+    }
+    .sd-sl-note {
+      grid-column: 1 / -1;
+      font-size: 0.8rem;
+    }
     .sd-title-row,
     .sd-knobs-grid,
     .sd-preset-grid {

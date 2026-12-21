@@ -543,5 +543,29 @@
         "en": "OpenAI ended Nov 2026 around $50B annualized revenue while Anthropic rose to $75–89B."
       }
     }
+  ],
+  "scoreLog": [
+    {
+      "date": "2026-12-19",
+      "sGlobal": 44.45,
+      "sCog": 46.44,
+      "sPhys": 42.59,
+      "changed": true,
+      "note": {
+        "zh": "v2.1 初始基准（I1.2 开放数学 10.3%，主瓶颈 I1.2 / I5.2）",
+        "en": "v2.1 initial baseline (I1.2 Open Math 10.3%, bottlenecks I1.2 / I5.2)"
+      }
+    },
+    {
+      "date": "2026-12-21",
+      "sGlobal": 48.28,
+      "sCog": 55.34,
+      "sPhys": 42.59,
+      "changed": true,
+      "note": {
+        "zh": "I1.2 开放数学 10.3% → 30.9%（GPT-6.3 Astra max 21/68）；认知轨主瓶颈切至 I2.2",
+        "en": "I1.2 Open Math 10.3% → 30.9% (GPT-6.3 Astra max 21/68); cog bottleneck shifted to I2.2"
+      }
+    }
   ]
 }

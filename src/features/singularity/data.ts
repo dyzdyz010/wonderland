@@ -10,6 +10,7 @@ import type {
   LocalizedText,
   PillarSpec,
   ScenarioPreset,
+  ScoreLogEntry,
   SourceEntry,
   TelemetryFlow,
 } from "./types";
@@ -668,4 +669,8 @@ export const RETIRED_BENCHMARKS: ReadonlyArray<{
 
 export const SOURCES: readonly SourceEntry[] = telemetry.sources.map((s) => ({
   ...s,
+}));
+
+export const SCORE_LOG: readonly ScoreLogEntry[] = telemetry.scoreLog.map((entry) => ({
+  ...entry,
 }));

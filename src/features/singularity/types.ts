@@ -107,6 +107,15 @@ export interface HistoricalSnapshot {
   telemetry: TelemetryFlow;
 }
 
+export interface ScoreLogEntry {
+  date: string; // YYYY-MM-DD
+  sGlobal: number;
+  sCog: number;
+  sPhys: number;
+  changed?: boolean;
+  note: LocalizedText;
+}
+
 export interface MacroKnobs {
   k1: number; // Algorithmic & Verification Breakthrough [-2, 2]
   k2: number; // Compute & Power Infrastructure [-2, 2]
