@@ -49,7 +49,6 @@ export const UI_COPY = {
     subtitle:
       "以「认知研发 × 物理经济」双轨木桶模型与递归动力学指标，持续追踪前沿 AI 迈向技术奇点的结构性进展。",
     metaculusLabel: "Metaculus 社区预测 AGI 实现年份",
-    metaculusNote: "50% 概率中位年份 · 2029 年前实现概率 ~25%",
     globalLabel: "综合木桶水位（全局就绪度）",
     globalQmcPrefix: "90% 置信区间",
     arithmeticLabel: "算术均值 M₁",
@@ -70,7 +69,6 @@ export const UI_COPY = {
     amdahlObserved: "实测研发提速",
     amdahlExplain: "由无人自主执行与人类在环（HITL）协同贡献。",
     kappaLabel: "商业营收 / 资本开支比",
-    kappaSub: "~$200B 外部 ARR / ~$700B 云厂 Capex",
     barrelSectionTitle: "木桶短板剖面图",
     barrelSectionDesc:
       "每根竖柱代表一项能力的归一化高度（0–100），横贯全图的实线为当前综合水位。高于水面的部分代表盈余能力，低于水面的虚线缺口即为限制整体抬升的核心短板。查看柱体可读取遥测浮窗，点击可定位至下方一手信源。",
@@ -83,7 +81,6 @@ export const UI_COPY = {
     anchorLabel: "归一化尺度",
     methodNoteLabel: "口径说明",
     sourcesLabel: "一手信源",
-    historyTitle: "2020–2026 历史演化",
     historyDesc:
       "12 指标链式全口径与 6 指标连续缩放骨干对照（2025-12 起 12 项指标全量齐备，暖色阴影区表示现实约束差；点选图例可筛选曲线，指向或点按图表可读取截面）。",
     legendChain: "12 指标链式全口径",
@@ -99,15 +96,12 @@ export const UI_COPY = {
     resetBtn: "重置基准",
     shareBtn: "复制场景链接",
     copiedBtn: "已复制 ✓",
-    scenarioActiveNotice: "当前处于情景推演态（相对 2026-12 实证基准）",
     gatesTitle: "二维阶段门控",
     gatesDesc: "进入下一阶段需同时满足该轨全部实证条件；连续两季度低于流量门槛则触发阶段回退。",
     counterTitle: "关键约束与现实瓶颈",
     counterDesc: "限制当前综合水位继续抬升的六项核心实证约束。",
-    methodSummary: "展开核心数学模型、饱和基准替换记录与 19 条一手信源",
     mathTitle: "一、核心数学模型",
     retiredTitle: "二、已饱和基准替换记录",
-    sourcesTitle: "三、一手数据源（截至 2026-12-19）",
   },
   en: {
     pageTitle: "AI Singularity Dashboard",
@@ -118,7 +112,6 @@ export const UI_COPY = {
     subtitle:
       "Tracking structural progress toward technological singularity through a Cognitive × Physical bottleneck barrel model and recursive R&D dynamics.",
     metaculusLabel: "Metaculus Forecast: AGI Arrival Year",
-    metaculusNote: "50% median year · ~25% probability before 2029",
     globalLabel: "Composite Waterline (Global Readiness)",
     globalQmcPrefix: "90% CI",
     arithmeticLabel: "Arithmetic Mean M₁",
@@ -139,7 +132,6 @@ export const UI_COPY = {
     amdahlObserved: "Observed Speedup",
     amdahlExplain: "Observed speedup combines autonomous execution with human-in-the-loop (HITL) synergy.",
     kappaLabel: "Commercial Revenue / Capex",
-    kappaSub: "~$200B external ARR / ~$700B hyperscaler Capex",
     barrelSectionTitle: "Bottleneck Barrel Profile",
     barrelSectionDesc:
       "Each vertical stave shows normalized capability (0–100) against the composite waterline. Staves above hold surplus capacity; dashed gaps below mark binding bottlenecks. Inspect staves for telemetry or click to jump to primary sources.",
@@ -152,7 +144,6 @@ export const UI_COPY = {
     anchorLabel: "Scale Anchors",
     methodNoteLabel: "Methodology Note",
     sourcesLabel: "Primary Sources",
-    historyTitle: "2020–2026 Historical Trajectory",
     historyDesc:
       "12-indicator chain-linked index alongside the constant 6-indicator scaling backbone (full 12/12 telemetry from Dec 2025; shaded band shows the constraint gap). Toggle series above or inspect snapshots directly.",
     legendChain: "12-Indicator Chain-Linked",
@@ -168,14 +159,49 @@ export const UI_COPY = {
     resetBtn: "Reset Baseline",
     shareBtn: "Copy Scenario Link",
     copiedBtn: "Copied ✓",
-    scenarioActiveNotice: "Scenario simulation active (delta vs. Dec 2026 baseline)",
     gatesTitle: "2D Regime Gates",
     gatesDesc: "Advancing requires all track criteria simultaneously; two consecutive quarters below flow exits demotes the regime.",
     counterTitle: "Binding Constraints & Real-World Bottlenecks",
     counterDesc: "Six empirical constraints currently governing the composite waterline.",
-    methodSummary: "Expand Mathematical Specification, Benchmark Transitions & 19 Primary Sources",
     mathTitle: "1. Mathematical Specification",
     retiredTitle: "2. Replaced Saturated Benchmarks",
-    sourcesTitle: "3. Primary Data Sources (As of Dec 19, 2026)",
   },
 } as const;
+
+export function formatMetaculusNote(locale: Locale, probBy2029: string): string {
+  return locale === "zh"
+    ? `50% 概率中位年份 · 2029 年前实现概率 ${probBy2029}`
+    : `50% median year · ${probBy2029} probability before 2029`;
+}
+
+export function formatKappaSub(locale: Locale, arrUsdB: number, capexUsdB: number): string {
+  return locale === "zh"
+    ? `~$${arrUsdB}B 外部 ARR / ~$${capexUsdB}B 云厂 Capex`
+    : `~$${arrUsdB}B external ARR / ~$${capexUsdB}B hyperscaler Capex`;
+}
+
+export function formatHistoryTitle(locale: Locale, startPeriod: string, endPeriod: string): string {
+  const startYr = startPeriod.slice(0, 4);
+  const endYr = endPeriod.slice(0, 4);
+  return locale === "zh"
+    ? `${startYr}–${endYr} 历史演化`
+    : `${startYr}–${endYr} Historical Trajectory`;
+}
+
+export function formatScenarioActiveNotice(locale: Locale, baselinePeriod: string): string {
+  return locale === "zh"
+    ? `当前处于情景推演态（相对 ${baselinePeriod} 实证基准）`
+    : `Scenario simulation active (delta vs. ${baselinePeriod} baseline)`;
+}
+
+export function formatMethodSummary(locale: Locale, sourceCount: number): string {
+  return locale === "zh"
+    ? `展开核心数学模型、饱和基准替换记录与 ${sourceCount} 条一手信源`
+    : `Expand Mathematical Specification, Benchmark Transitions & ${sourceCount} Primary Sources`;
+}
+
+export function formatSourcesTitle(locale: Locale, baselineDate: string): string {
+  return locale === "zh"
+    ? `三、一手数据源（截至 ${baselineDate}）`
+    : `3. Primary Data Sources (As of ${baselineDate})`;
+}

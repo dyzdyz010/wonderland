@@ -1,5 +1,8 @@
+import telemetry from "./telemetry.json";
+import { DEFAULT_ELASTICITY, evaluateSnapshot } from "./model";
 import type {
   CounterSignalEntry,
+  DataProvenance,
   ElasticityConfig,
   HistoricalSnapshot,
   IndicatorId,
@@ -12,7 +15,9 @@ import type {
 } from "./types";
 
 export const DASHBOARD_VERSION = "v2.1";
-export const BASELINE_DATE = "2026-12-19";
+export const BASELINE_DATE: string = telemetry.baselineDate;
+export const BASELINE_PERIOD: string = telemetry.latestSnapshotMeta.period;
+export const MACRO_CONTEXT = telemetry.macroContext;
 
 export const ELASTICITY_PRESETS: readonly ElasticityConfig[] = [
   {
@@ -138,7 +143,9 @@ export const PILLARS: readonly PillarSpec[] = [
   },
 ];
 
-export const INDICATORS: readonly IndicatorSpec[] = [
+type IndicatorStruct = Omit<IndicatorSpec, "current" | "sourceIds" | "definition">;
+
+const INDICATOR_STRUCTS: readonly IndicatorStruct[] = [
   {
     id: "I1.1",
     pillar: "P1",
@@ -155,23 +162,10 @@ export const INDICATORS: readonly IndicatorSpec[] = [
     name: { zh: "Epoch 综合能力指数 (ECI)", en: "Epoch Capabilities Index (ECI)" },
     shortName: { zh: "Epoch ECI", en: "Epoch ECI" },
     compactAxisLabel: { zh: "ECI 能力", en: "ECI" },
-    definition: {
-      zh: "基于项目反应理论（IRT）跨 40+ 基准拼接的前沿综合智能标尺，GPT-6.3 Astra (2026-12) 达 174.7。",
-      en: "IRT composite across 40+ frontier evals; GPT-6.3 Astra reached 174.7 on Dec 11, 2026.",
-    },
     antiGoodhart: {
       zh: "IRT 对数优势比尺度随旧题集饱和动态纳入更难前沿评测，保持跨代纵向可比性。",
       en: "IRT log-odds scale dynamically anchors new frontier evals as legacy benchmarks saturate.",
     },
-    current: {
-      low: 171.0,
-      point: 174.7,
-      high: 178.9,
-      provenance: "M",
-      displayValue: { zh: "174.7 ECI", en: "174.7 ECI" },
-      ciDisplay: "171.0–178.9",
-    },
-    sourceIds: [4, 6],
   },
   {
     id: "I1.2",
@@ -189,23 +183,10 @@ export const INDICATORS: readonly IndicatorSpec[] = [
     name: { zh: "FrontierMath 开放/Erdős 问题", en: "FrontierMath Open / Erdős Problems" },
     shortName: { zh: "开放数学发现", en: "Open Math" },
     compactAxisLabel: { zh: "开放数学", en: "OpenMath" },
-    definition: {
-      zh: "衡量无预设标准解的开放科研级数学发现率；封闭 Tiers 1–4 达 95–100% 后，开放问题当前为 10.3%。",
-      en: "Unsolved research-level math discovery rate; stands at 10.3% while closed Tiers 1–4 sit at 95–100%.",
-    },
     antiGoodhart: {
       zh: "替代已饱和的封闭数学竞赛与 ARC-AGI-2 题库，直接检验缺乏外部验证器时的原创探索能力。",
       en: "Replaces saturated closed math/ARC-2 benchmarks to test verifier-scarce scientific originality.",
     },
-    current: {
-      low: 7.0,
-      point: 10.3,
-      high: 14.0,
-      provenance: "M",
-      displayValue: { zh: "10.3%", en: "10.3%" },
-      ciDisplay: "7.0–14.0%",
-    },
-    sourceIds: [8],
   },
   {
     id: "I2.1",
@@ -224,23 +205,10 @@ export const INDICATORS: readonly IndicatorSpec[] = [
     name: { zh: "METR 50% 自主任务视界", en: "METR 50% Autonomous Task Horizon" },
     shortName: { zh: "METR 自主视界", en: "METR Horizon" },
     compactAxisLabel: { zh: "METR 视界", en: "Horizon" },
-    definition: {
-      zh: "在 METR TH1.1+TH2 综合任务集上 AI 达 50% 成功率对应的人类专家工时（GPT-6 Astra 40h，Opus 5.5 39h）。",
-      en: "Human-expert task length completed at 50% reliability on METR TH1.1+TH2 (GPT-6 Astra 40h, Opus 5.5 39h).",
-    },
     antiGoodhart: {
       zh: "公开上界 2645h 受长任务样本右删失影响，QMC 抽样以下半宽（σ = 0.249 dec）锚定对称对数标准差。",
       en: "Published 2645h upper CI reflects eval right-censoring; QMC anchors log10 std to the lower half-width (0.249 dec).",
     },
-    current: {
-      low: 13.0,
-      point: 40.0,
-      high: 2645.0,
-      provenance: "M",
-      displayValue: { zh: "40 h", en: "40 h" },
-      ciDisplay: "13–2645h*",
-    },
-    sourceIds: [1],
   },
   {
     id: "I2.2",
@@ -258,23 +226,10 @@ export const INDICATORS: readonly IndicatorSpec[] = [
     name: { zh: "锯齿前沿研发底板（推理/服务栈）", en: "Jagged Frontier R&D Floor (Serving Stack)" },
     shortName: { zh: "锯齿前沿底板", en: "Jagged R&D Floor" },
     compactAxisLabel: { zh: "研发底板", en: "R&D Floor" },
-    definition: {
-      zh: "OpenAI 2026-11 内部审计：代理监控训练运行达 79%，但核心推理与服务栈编码自主成功率仅 25%。",
-      en: "OpenAI Nov 2026 internal audit: autonomous agents hit 79% on run monitoring, vs 25% on inference/serving code.",
-    },
     antiGoodhart: {
       zh: "追踪前沿 AI 研发闭环中最薄弱的核心工程环节，区分常规辅助脚本与端到端系统级工程能力。",
       en: "Tracks the weakest critical-path engineering link inside real AI R&D loops rather than monitoring tasks.",
     },
-    current: {
-      low: 18.0,
-      point: 25.0,
-      high: 32.0,
-      provenance: "M",
-      displayValue: { zh: "25.0%", en: "25.0%" },
-      ciDisplay: "18.0–32.0%",
-    },
-    sourceIds: [3],
   },
   {
     id: "I3.1",
@@ -292,23 +247,10 @@ export const INDICATORS: readonly IndicatorSpec[] = [
     name: { zh: "单次前沿训练算力规模", en: "Frontier Training Compute" },
     shortName: { zh: "前沿训练算力", en: "Training FLOP" },
     compactAxisLabel: { zh: "训练算力", en: "FLOP" },
-    definition: {
-      zh: "Epoch AI 追踪的单次最大已完成训练算力，GPT-6 Astra (2026-09) 约 9.4×10²⁶ FLOP（2020 以来年增约 5×）。",
-      en: "Largest completed frontier training run per Epoch AI: GPT-6 Astra at ~9.4×10²⁶ FLOP (~5×/yr since 2020).",
-    },
     antiGoodhart: {
       zh: "采用物理总浮点运算量尺度，不受未披露参数规模或稀疏激活架构口径差异影响。",
       en: "Physical FLOP accounting avoids undisclosed parameter counts and MoE sparsity distortions.",
     },
-    current: {
-      low: 5.0e26,
-      point: 9.4e26,
-      high: 2.0e27,
-      provenance: "M",
-      displayValue: { zh: "9.4×10²⁶", en: "9.4×10²⁶" },
-      ciDisplay: "5×10²⁶–2×10²⁷",
-    },
-    sourceIds: [4, 7],
   },
   {
     id: "I3.2",
@@ -326,23 +268,10 @@ export const INDICATORS: readonly IndicatorSpec[] = [
     name: { zh: "智能丰裕度（GPQA-75% 每美元查询）", en: "Intelligence Abundance (GPQA-75% q/$)" },
     shortName: { zh: "智能价格通缩", en: "Price of Thought" },
     compactAxisLabel: { zh: "智能通缩", en: "Query/$" },
-    definition: {
-      zh: "Epoch AI (2026-09)：达到 GPQA 75% 水平的单题推理成本在 18 个月内下降 725× 至 $0.0004（2,500 次/美元）。",
-      en: "Epoch AI (Sep 2026): cost to reach 75% on GPQA Diamond fell 725× in 18 months to $0.0004 (2,500 q/$).",
-    },
     antiGoodhart: {
       zh: "固定科学推理质量档位测算单位美元吞吐量，直接反映大规模测试时计算与代理集群的经济可行性。",
       en: "Fixed-quality cost inverse directly measures economic feasibility of large-scale test-time compute & agents.",
     },
-    current: {
-      low: 1500,
-      point: 2500,
-      high: 4000,
-      provenance: "M",
-      displayValue: { zh: "2,500 q/$", en: "2,500 q/$" },
-      ciDisplay: "1.5k–4.0k q/$",
-    },
-    sourceIds: [5],
   },
   {
     id: "I4.1",
@@ -360,23 +289,10 @@ export const INDICATORS: readonly IndicatorSpec[] = [
     name: { zh: "远程劳动指数 RLI（Top-3 均值）", en: "Remote Labor Index (Top-3 Mean)" },
     shortName: { zh: "RLI 远程劳动", en: "RLI Top-3" },
     compactAxisLabel: { zh: "RLI 验收", en: "RLI" },
-    definition: {
-      zh: "Scale AI / CAIS 真实付费自由职业项目端到端客户验收率，取三大独立模型家族 Top-3 均值（41.25% / 23.33% / 21.25%）。",
-      en: "End-to-end client acceptance on paid freelance jobs (Scale/CAIS), averaged over top-3 models (41.25%, 23.33%, 21.25%).",
-    },
     antiGoodhart: {
       zh: "采用跨家族 Top-3 均值平滑单一脚手架离群值，反映真实企业端到端交付的质量门槛。",
       en: "Top-3 cross-family mean dampens single-harness spikes while measuring real client delivery standards.",
     },
-    current: {
-      low: 22.0,
-      point: 28.6,
-      high: 36.0,
-      provenance: "M",
-      displayValue: { zh: "28.6%", en: "28.6%" },
-      ciDisplay: "22.0–36.0%",
-    },
-    sourceIds: [10],
   },
   {
     id: "I4.2",
@@ -394,23 +310,10 @@ export const INDICATORS: readonly IndicatorSpec[] = [
     name: { zh: "外部 AI 商业 ARR 渗透率", en: "External AI Commercial ARR Penetration" },
     shortName: { zh: "AI 商业 ARR", en: "AI ARR Share" },
     compactAxisLabel: { zh: "商业 ARR", en: "ARR Share" },
-    definition: {
-      zh: "全球外部 AI 模型与应用年化经常性营收（2026 年底约 $200B，含 OpenAI ~$50B 与 Anthropic $75–89B）占 $25T 数字知识劳动工资盘之比。",
-      en: "Global external AI model/app ARR (~$200B late 2026: OpenAI ~$50B, Anthropic $75–89B) divided by ~$25T digital knowledge wage bill.",
-    },
     antiGoodhart: {
-      zh: "以真实外部付费经常性现金流锚定商业渗透深度，并同步追踪营收对云厂资本开支的覆盖率（0.28×）。",
-      en: "Anchors adoption in verified customer recurring revenue alongside hyperscaler Capex coverage (0.28×).",
+      zh: "以真实外部付费经常性现金流锚定商业渗透深度，并同步追踪营收对云厂资本开支的覆盖率。",
+      en: "Anchors adoption in verified customer recurring revenue alongside hyperscaler Capex coverage.",
     },
-    current: {
-      low: 0.64,
-      point: 0.8,
-      high: 1.04,
-      provenance: "E",
-      displayValue: { zh: "0.80% (~$200B)", en: "0.80% (~$200B)" },
-      ciDisplay: "0.64–1.04%",
-    },
-    sourceIds: [13, 18, 19],
   },
   {
     id: "I5.1",
@@ -428,23 +331,10 @@ export const INDICATORS: readonly IndicatorSpec[] = [
     name: { zh: "年度有效工业人形部署量", en: "Effective Industrial Humanoids" },
     shortName: { zh: "有效工业人形", en: "Ind. Humanoids" },
     compactAxisLabel: { zh: "工业人形", en: "Humanoids" },
-    definition: {
-      zh: "年度总出货量（2026 全年 >50,000 台）× 可重复工业产线作业占比（~10%，中科院/Counterpoint），剥离 69–80% 商演、教育与数采机。",
-      en: "Annual shipments (>50k in 2026) × repeatable factory share (~10%, CAS/Counterpoint), excluding demo/education/data-rig units.",
-    },
     antiGoodhart: {
       zh: "直接使用有效工业部署绝对台数（出货量 × 工业占比），满足帕累托单调性并剔除非生产性展示出货。",
       en: "Measures effective factory deployment volume directly, ensuring strict Pareto monotonicity.",
     },
-    current: {
-      low: 3000,
-      point: 5000,
-      high: 7500,
-      provenance: "E",
-      displayValue: { zh: "5,000 台/年", en: "5,000 /yr" },
-      ciDisplay: "3k–7.5k /yr",
-    },
-    sourceIds: [11, 12],
   },
   {
     id: "I5.2",
@@ -462,23 +352,10 @@ export const INDICATORS: readonly IndicatorSpec[] = [
     name: { zh: "具身工厂通用自主工时平价", en: "Embodied Factory Autonomous Parity" },
     shortName: { zh: "具身工厂平价", en: "Factory Parity" },
     compactAxisLabel: { zh: "工厂平价", en: "Parity" },
-    definition: {
-      zh: "综合汽车与电子产线实测（受限工位节拍达人工 30–40%）按遥操作接管、复位开销与跨工位泛化折算的连续自主平价率。",
-      en: "Automotive/electronics pilot throughput (30–40% of human on bounded stations) discounted for teleop/reset overhead.",
-    },
     antiGoodhart: {
       zh: "区分受控单点演示与无监督多班次连续工业产率，反映莫拉维克物理灵巧性约束。",
       en: "Separates bounded teleoperated demos from unsupervised multi-shift industrial yield.",
     },
-    current: {
-      low: 10.0,
-      point: 15.0,
-      high: 22.0,
-      provenance: "E",
-      displayValue: { zh: "15.0%", en: "15.0%" },
-      ciDisplay: "10–22%",
-    },
-    sourceIds: [11, 12],
   },
   {
     id: "I6.1",
@@ -496,23 +373,10 @@ export const INDICATORS: readonly IndicatorSpec[] = [
     name: { zh: "年度新增 AI 专用并网供电", en: "Annual Net AI Power Additions" },
     shortName: { zh: "新增 AI 供电", en: "AI Power GW/yr" },
     compactAxisLabel: { zh: "新增供电", en: "Power GW" },
-    definition: {
-      zh: "基于高盛 2026-05 研报（美国数据中心负荷 2025 年 31 GW → 2027 年 66 GW）与 IEA 口径测算的全球年度新增 AI 专用并网装机。",
-      en: "Net annual AI-dedicated datacenter power additions (~14 GW/yr globally per Goldman Sachs & IEA datacenter load series).",
-    },
     antiGoodhart: {
       zh: "直接度量新增并网电力物理吞吐（GW/yr），与认知轨训练算力（FLOP）保持维度正交，避免硬件重复计分。",
       en: "Measures physical grid power additions directly, orthogonal to P3 training FLOP without GPU double-counting.",
     },
-    current: {
-      low: 10.0,
-      point: 14.0,
-      high: 19.0,
-      provenance: "E",
-      displayValue: { zh: "14.0 GW/年", en: "14.0 GW/yr" },
-      ciDisplay: "10–19 GW/yr",
-    },
-    sourceIds: [14, 17],
   },
   {
     id: "I6.2",
@@ -530,208 +394,64 @@ export const INDICATORS: readonly IndicatorSpec[] = [
     name: { zh: "吉瓦级数据中心与并网交付周期", en: "GW Datacenter & Grid Delivery Latency" },
     shortName: { zh: "GW 交付周期", en: "GW Grid Latency" },
     compactAxisLabel: { zh: "并网周期", en: "Grid Lag" },
-    definition: {
-      zh: "Epoch AI (2026-11) 统计的吉瓦级 AI 园区建设与并网交付中位周期为 2.1 年（90% CI 1.0–3.6 年），满分锚定 1.0 年土木与主变物理极限。",
-      en: "Epoch AI (Nov 2026) median GW-scale datacenter delivery cycle: 2.1 yr (90% CI 1.0–3.6 yr), anchored to a 1.0-yr physical build floor.",
-    },
     antiGoodhart: {
       zh: "采用反向对数尺度捕捉高压主变、变电站与并网审批约束；电网排队拉长时分值即时下调。",
       en: "Inverse-log10 scale directly reflects substation, transformer, and grid-interconnection queue bottlenecks.",
     },
-    current: {
-      low: 3.6, // worse score
-      point: 2.1,
-      high: 1.0, // better score
-      provenance: "M",
-      displayValue: { zh: "2.1 年", en: "2.1 yr" },
-      ciDisplay: "1.0–3.6 yr",
-    },
-    sourceIds: [4, 14],
   },
 ];
+
+export const INDICATORS: readonly IndicatorSpec[] = INDICATOR_STRUCTS.map((spec) => {
+  const obs = telemetry.indicators[spec.id];
+  return {
+    ...spec,
+    definition: obs.definition,
+    current: {
+      low: obs.low,
+      point: obs.point,
+      high: obs.high,
+      provenance: obs.provenance as DataProvenance,
+      displayValue: obs.displayValue,
+      ciDisplay: obs.ciDisplay,
+    },
+    sourceIds: [...obs.sourceIds],
+  };
+});
 
 export const BASELINE_RAW: Record<IndicatorId, number> = Object.fromEntries(
   INDICATORS.map((i) => [i.id, i.current.point]),
 ) as Record<IndicatorId, number>;
 
-export const BASELINE_TELEMETRY: TelemetryFlow = {
-  mRd: 1.9,
-  mRdLow: 1.5,
-  mRdHigh: 2.8,
-  gM: 0.34,
-  gExog: 1.04,
-  gDrag: 1.0,
-  gDragLow: 0.7,
-  gDragHigh: 1.4,
-  alphaAuto: 0.296,
-  kappaRev: 0.28,
-  vSwPtsYr: 14.8,
-  vPhysPtsYr: 12.6,
-};
+export const BASELINE_TELEMETRY: TelemetryFlow = { ...telemetry.baselineTelemetry };
 
-export const METACULUS_REFERENCE = {
-  medianRange: "2030–2033",
-  probBy2029: "~25%",
-  compressionHistory: "2056 (2022-02) → 2038 (2022-12) → 2030–2033 (2026-12)",
-  sourceId: 15,
-};
+export const METACULUS_REFERENCE = { ...telemetry.metaculusReference };
+
+const BASELINE_EVAL = evaluateSnapshot(BASELINE_RAW, INDICATORS, PILLARS, DEFAULT_ELASTICITY);
+const indById = Object.fromEntries(INDICATORS.map((i) => [i.id, i])) as Record<IndicatorId, IndicatorSpec>;
+const top1Rli = indById["I4.1"].current.point;
 
 /**
- * Historical Backtest Matrix (2020-12 -> 2026-12).
- * Standardized to year-end (YYYY-MM) anchors so inter-snapshot intervals reflect true elapsed time.
- * Pre-launch benchmarks are marked `null` and handled via Coverage-Adjusted CES + Backward Chain-Linking.
+ * Historical Backtest Matrix (2020-12 -> latest period from telemetry.json).
+ * The final full-telemetry snapshot is derived automatically from BASELINE_RAW and BASELINE_TELEMETRY
+ * so empirical values live in exactly one place.
  */
 export const HISTORICAL_SNAPSHOTS: readonly HistoricalSnapshot[] = [
-  {
-    period: "2020-12",
-    yearNum: 2020.95,
-    telemetryPhase: "backcast",
-    milestone: { zh: "GPT-3 缩放律确立", en: "GPT-3 Scaling Laws" },
-    values: {
-      "I1.1": 95.0,
-      "I1.2": null,
-      "I2.1": 0.02,
-      "I2.2": null,
-      "I3.1": 3.14e23,
-      "I3.2": 0.12,
-      "I4.1": null,
-      "I4.2": null,
-      "I5.1": 50,
-      "I5.2": null,
-      "I6.1": 0.35,
-      "I6.2": null,
-    },
+  ...telemetry.historicalSnapshots.map((snap) => ({
+    period: snap.period,
+    yearNum: snap.yearNum,
+    telemetryPhase: snap.telemetryPhase as "backcast" | "full",
+    milestone: snap.milestone,
+    values: snap.values as Record<IndicatorId, number | null>,
     telemetry: {
       ...BASELINE_TELEMETRY,
-      mRd: 1.0,
-      gM: 0.0,
-      kappaRev: 0.05,
-      alphaAuto: 0.01,
-      vSwPtsYr: 2.0,
-      vPhysPtsYr: 1.5,
+      ...snap.telemetryOverrides,
     },
-  },
+  })),
   {
-    period: "2022-11",
-    yearNum: 2022.9,
-    telemetryPhase: "backcast",
-    milestone: { zh: "ChatGPT / 指令微调", en: "ChatGPT / RLHF" },
-    values: {
-      "I1.1": 108.0,
-      "I1.2": null,
-      "I2.1": 0.04,
-      "I2.2": null,
-      "I3.1": 2.74e24,
-      "I3.2": 0.5,
-      "I4.1": null,
-      "I4.2": 0.025,
-      "I5.1": 80,
-      "I5.2": null,
-      "I6.1": 1.0,
-      "I6.2": null,
-    },
-    telemetry: {
-      ...BASELINE_TELEMETRY,
-      mRd: 1.02,
-      gM: 0.01,
-      kappaRev: 0.08,
-      alphaAuto: 0.02,
-      vSwPtsYr: 4.5,
-      vPhysPtsYr: 3.0,
-    },
-  },
-  {
-    period: "2023-12",
-    yearNum: 2023.95,
-    telemetryPhase: "backcast",
-    milestone: { zh: "GPT-4 多模态前沿", en: "GPT-4 Frontier Era" },
-    values: {
-      "I1.1": 121.6,
-      "I1.2": null,
-      "I2.1": 0.07,
-      "I2.2": null,
-      "I3.1": 5.0e25,
-      "I3.2": 1.8,
-      "I4.1": null,
-      "I4.2": 0.05,
-      "I5.1": 160,
-      "I5.2": null,
-      "I6.1": 2.6,
-      "I6.2": null,
-    },
-    telemetry: {
-      ...BASELINE_TELEMETRY,
-      mRd: 1.05,
-      gM: 0.03,
-      kappaRev: 0.12,
-      alphaAuto: 0.05,
-      vSwPtsYr: 7.5,
-      vPhysPtsYr: 5.5,
-    },
-  },
-  {
-    period: "2024-12",
-    yearNum: 2024.95,
-    telemetryPhase: "backcast",
-    milestone: { zh: "o1 / o3 测试时推理转向", en: "o1 / o3 Reasoning Shift" },
-    values: {
-      "I1.1": 147.0,
-      "I1.2": null,
-      "I2.1": 0.45,
-      "I2.2": null,
-      "I3.1": 1.5e26,
-      "I3.2": 15.0,
-      "I4.1": null,
-      "I4.2": 0.14,
-      "I5.1": 550,
-      "I5.2": 4.0,
-      "I6.1": 5.8,
-      "I6.2": 3.5,
-    },
-    telemetry: {
-      ...BASELINE_TELEMETRY,
-      mRd: 1.15,
-      gM: 0.09,
-      kappaRev: 0.16,
-      alphaAuto: 0.1,
-      vSwPtsYr: 11.0,
-      vPhysPtsYr: 7.0,
-    },
-  },
-  {
-    period: "2025-12",
-    yearNum: 2025.95,
+    period: telemetry.latestSnapshotMeta.period,
+    yearNum: telemetry.latestSnapshotMeta.yearNum,
     telemetryPhase: "full",
-    milestone: { zh: "GPT-5.2 / RLI 与开放评测齐备", en: "GPT-5.2 / RLI & Open Evals" },
-    values: {
-      "I1.1": 157.4,
-      "I1.2": 2.0,
-      "I2.1": 6.5,
-      "I2.2": 10.0,
-      "I3.1": 5.0e26,
-      "I3.2": 220.0,
-      "I4.1": 3.5,
-      "I4.2": 0.34,
-      "I5.1": 1400,
-      "I5.2": 8.0,
-      "I6.1": 9.8,
-      "I6.2": 2.6,
-    },
-    telemetry: {
-      ...BASELINE_TELEMETRY,
-      mRd: 1.35,
-      gM: 0.16,
-      kappaRev: 0.21,
-      alphaAuto: 0.18,
-      vSwPtsYr: 13.5,
-      vPhysPtsYr: 9.5,
-    },
-  },
-  {
-    period: "2026-12",
-    yearNum: 2026.95,
-    telemetryPhase: "full",
-    milestone: { zh: "40h 视界 · 1.9× 研发提速", en: "40h Horizon · 1.9× R&D" },
+    milestone: telemetry.latestSnapshotMeta.milestone,
     values: { ...BASELINE_RAW },
     telemetry: { ...BASELINE_TELEMETRY },
   },
@@ -740,12 +460,12 @@ export const HISTORICAL_SNAPSHOTS: readonly HistoricalSnapshot[] = [
 export const SCENARIO_PRESETS: readonly ScenarioPreset[] = [
   {
     id: "baseline",
-    label: { zh: "2026-12 实证基准", en: "2026-12 Verified Baseline" },
-    tagline: { zh: "当前真实遥测锚点", en: "Observed Dec 2026 anchor" },
+    label: { zh: `${BASELINE_PERIOD} 实证基准`, en: `${BASELINE_PERIOD} Verified Baseline` },
+    tagline: { zh: `当前真实遥测锚点（${BASELINE_DATE}）`, en: `Observed anchor (${BASELINE_DATE})` },
     knobs: { k1: 0, k2: 0, k3: 0, k4: 0 },
     narrative: {
-      zh: "软件推理与单次算力已处高位，但开放数学发现（10.3%）、推理栈底板（25%）、RLI 验收（28.6%）与具身工业平价（15%）共同将全局 CES 水位约束在 44.4，较 6 项连续缩放骨干低 16.6 分。",
-      en: "Scaling & closed reasoning score high, while open discovery (10.3%), serving-stack floor (25%), RLI (28.6%), and factory robotics (15%) constrain global CES to 44.4 — 16.6 pts below the scaling backbone.",
+      zh: `软件推理与单次算力已处高位，但开放数学发现（${indById["I1.2"].current.displayValue.zh}）、推理栈底板（${indById["I2.2"].current.displayValue.zh}）、RLI 验收（${top1Rli.toFixed(1)}%）与具身工业平价（${indById["I5.2"].current.displayValue.zh}）共同将全局 CES 水位约束在 ${BASELINE_EVAL.sGlobal.toFixed(1)}，较 6 项连续缩放骨干低 ${BASELINE_EVAL.frictionPenalty.toFixed(1)} 分。`,
+      en: `Scaling & closed reasoning score high, while open discovery (${indById["I1.2"].current.displayValue.en}), serving-stack floor (${indById["I2.2"].current.displayValue.en}), RLI (${top1Rli.toFixed(1)}%), and factory robotics (${indById["I5.2"].current.displayValue.en}) constrain global CES to ${BASELINE_EVAL.sGlobal.toFixed(1)} — ${BASELINE_EVAL.frictionPenalty.toFixed(1)} pts below the scaling backbone.`,
     },
   },
   {
@@ -829,36 +549,42 @@ export const COUNTER_SIGNALS: readonly CounterSignalEntry[] = [
       en: "METR Lifecycle-Cost Horizon Cliff",
     },
     detail: {
-      zh: "METR 2026-11 实证表明：任务转为 RL 训练环境的现实成本每翻一倍，代理有效时间视界近乎减半（0.41×–0.50×）；40h 点估计对应的 2645h 上界源于长任务样本右删失。",
-      en: "METR (Nov 2026) finds doubling a task's realism/RL lifecycle cost roughly halves effective horizon (0.41×–0.50×); the 2645h upper CI reflects long-task right-censoring.",
+      zh: `METR 2026-11 实证表明：任务转为 RL 训练环境的现实成本每翻一倍，代理有效时间视界近乎减半（0.41×–0.50×）；${indById["I2.1"].current.displayValue.zh} 点估计对应的 ${indById["I2.1"].current.high}h 上界源于长任务样本右删失。`,
+      en: `METR (Nov 2026) finds doubling a task's realism/RL lifecycle cost roughly halves effective horizon (0.41×–0.50×); the ${indById["I2.1"].current.high}h upper CI reflects long-task right-censoring.`,
     },
     sourceIds: [1],
   },
   {
     id: "judge-gap",
     domain: "cog",
-    metricBadge: { zh: "开放数学 10.3%", en: "Open Math 10.3%" },
+    metricBadge: {
+      zh: `开放数学 ${indById["I1.2"].current.displayValue.zh}`,
+      en: `Open Math ${indById["I1.2"].current.displayValue.en}`,
+    },
     title: {
       zh: "不可验证判断鸿沟与开放科学落差",
       en: "Unverifiable Judgment Gap & Open-Math Drop",
     },
     detail: {
-      zh: "封闭题库已高度饱和（FrontierMath T1–T4 达 95–100%，ARC-AGI-3 私有集达 72.6%），但在缺乏清晰经验反馈的开放任务上模型裁判存在同级高估，开放 Erdős 问题解决率为 10.3%。",
-      en: "Closed benchmarks saturated (FrontierMath T1–T4 95–100%, ARC-AGI-3 72.6% private), yet without crisp feedback model judges overrate peer outputs and solve 10.3% of open Erdős problems.",
+      zh: `封闭题库已高度饱和（FrontierMath T1–T4 达 95–100%，ARC-AGI-3 私有集达 72.6%），但在缺乏清晰经验反馈的开放任务上模型裁判存在同级高估，开放 Erdős 问题当前解决率为 ${indById["I1.2"].current.displayValue.zh}。`,
+      en: `Closed benchmarks saturated (FrontierMath T1–T4 95–100%, ARC-AGI-3 72.6% private), yet without crisp feedback model judges overrate peer outputs and solve ${indById["I1.2"].current.displayValue.en} of open Erdős problems.`,
     },
     sourceIds: [1, 8, 9],
   },
   {
     id: "jagged-rd",
     domain: "cog",
-    metricBadge: { zh: "79% vs 25% 锯齿断层", en: "79% vs 25% Jagged Floor" },
+    metricBadge: {
+      zh: `79% vs ${indById["I2.2"].current.point.toFixed(0)}% 锯齿断层`,
+      en: `79% vs ${indById["I2.2"].current.point.toFixed(0)}% Jagged Floor`,
+    },
     title: {
       zh: "前沿实验室 R&D 仍受人类在环（HITL）约束",
       en: "Frontier AI R&D Remains Human-in-the-Loop",
     },
     detail: {
-      zh: "Anthropic 研发提速 1.9×（METR 审计）与 OpenAI 日均 $2,400/人代理开销证实了人机协同提效，但 Amdahl 纯无人闭环上限为 1.42×，核心推理与服务栈编码自主率仅 25%。",
-      en: "METR measures ~1.9× R&D speedup at Anthropic and OpenAI researchers spend $2,400/day on agents, while the pure unsupervised Amdahl ceiling sits at 1.42× and serving-stack autonomy at 25%.",
+      zh: `Anthropic 研发提速 ${BASELINE_TELEMETRY.mRd.toFixed(1)}×（METR 审计）与 OpenAI 日均 $2,400/人代理开销证实了人机协同提效，但 Amdahl 纯无人闭环上限为 ${(1 / (1 - BASELINE_TELEMETRY.alphaAuto)).toFixed(2)}×，核心推理与服务栈编码自主率仅 ${indById["I2.2"].current.point.toFixed(0)}%。`,
+      en: `METR measures ~${BASELINE_TELEMETRY.mRd.toFixed(1)}× R&D speedup at Anthropic and OpenAI researchers spend $2,400/day on agents, while the pure unsupervised Amdahl ceiling sits at ${(1 / (1 - BASELINE_TELEMETRY.alphaAuto)).toFixed(2)}× and serving-stack autonomy at ${indById["I2.2"].current.point.toFixed(0)}%.`,
     },
     sourceIds: [2, 3, 16],
   },
@@ -893,14 +619,17 @@ export const COUNTER_SIGNALS: readonly CounterSignalEntry[] = [
   {
     id: "capex-grid",
     domain: "macro",
-    metricBadge: { zh: "$700B Capex vs $200B ARR", en: "$700B Capex vs $200B ARR" },
+    metricBadge: {
+      zh: `$${MACRO_CONTEXT.hyperscalerCapexUsdB}B Capex vs $${MACRO_CONTEXT.externalArrUsdB}B ARR`,
+      en: `$${MACRO_CONTEXT.hyperscalerCapexUsdB}B Capex vs $${MACRO_CONTEXT.externalArrUsdB}B ARR`,
+    },
     title: {
       zh: "资本开支回收周期与 2027–28 电网并网约束",
       en: "Capex Coverage Gap & 2027–28 Grid Queue",
     },
     detail: {
-      zh: "2026 全球 AI 投资超 1 万亿美元（北美头部云厂 Capex 约 $600–800B），外部 AI ARR 约 $200B（覆盖率 0.28×）；特高压主变、变电站与 2.1 年吉瓦园区建设周期构成硬物理约束。",
-      en: "Global AI investment exceeds $1T in 2026 ($600–800B US hyperscaler Capex) against ~$200B external ARR (0.28× coverage), alongside transformer supply and 2.1-yr GW grid build cycles.",
+      zh: `2026 全球 AI 投资超 1 万亿美元（北美头部云厂 Capex 约 $${MACRO_CONTEXT.hyperscalerCapexRangeUsdB}B），外部 AI ARR 约 $${MACRO_CONTEXT.externalArrUsdB}B（覆盖率 ${BASELINE_TELEMETRY.kappaRev.toFixed(2)}×）；特高压主变、变电站与 ${indById["I6.2"].current.displayValue.zh}吉瓦园区建设周期构成硬物理约束。`,
+      en: `Global AI investment exceeds $1T in 2026 ($${MACRO_CONTEXT.hyperscalerCapexRangeUsdB}B US hyperscaler Capex) against ~$${MACRO_CONTEXT.externalArrUsdB}B external ARR (${BASELINE_TELEMETRY.kappaRev.toFixed(2)}× coverage), alongside transformer supply and ${indById["I6.2"].current.displayValue.en} GW grid build cycles.`,
     },
     sourceIds: [4, 13, 14, 17, 19],
   },
@@ -915,236 +644,28 @@ export const RETIRED_BENCHMARKS: ReadonlyArray<{
     name: "SWE-bench Verified",
     peak2026: "95.0–96.0%",
     replacement: {
-      zh: "替换为 OpenAI 核心推理/服务栈编码底板（I2.2: 25.0%）+ METR 50% 自主任务视界（I2.1: 40h）",
-      en: "Replaced by OpenAI Serving-Stack R&D Floor (I2.2: 25.0%) + METR 50% Task Horizon (I2.1: 40h)",
+      zh: `替换为 OpenAI 核心推理/服务栈编码底板（I2.2: ${indById["I2.2"].current.displayValue.zh}）+ METR 50% 自主任务视界（I2.1: ${indById["I2.1"].current.displayValue.zh}）`,
+      en: `Replaced by OpenAI Serving-Stack R&D Floor (I2.2: ${indById["I2.2"].current.displayValue.en}) + METR 50% Task Horizon (I2.1: ${indById["I2.1"].current.displayValue.en})`,
     },
   },
   {
     name: "FrontierMath Tiers 1–4",
     peak2026: "95.1% (T1–3) / 98–100% (T4)",
     replacement: {
-      zh: "替换为无标准答案的 FrontierMath Open / Erdős 开放数学问题（I1.2: 10.3%）",
-      en: "Replaced by unsolved FrontierMath Open / Erdős Problems (I1.2: 10.3%)",
+      zh: `替换为无标准答案的 FrontierMath Open / Erdős 开放数学问题（I1.2: ${indById["I1.2"].current.displayValue.zh}）`,
+      en: `Replaced by unsolved FrontierMath Open / Erdős Problems (I1.2: ${indById["I1.2"].current.displayValue.en})`,
     },
   },
   {
     name: "ARC-AGI-1 & ARC-AGI-2",
     peak2026: "98.5% / 91.3% (Private)",
     replacement: {
-      zh: "纳入 Epoch 跨 40+ 基准综合能力标尺 ECI（I1.1: 174.7），并以 ARC-AGI-3（私有集 72.6%）作交互参考",
-      en: "Folded into Epoch Capabilities Index ECI (I1.1: 174.7) with ARC-AGI-3 (72.6% private) as context",
+      zh: `纳入 Epoch 跨 40+ 基准综合能力标尺 ECI（I1.1: ${indById["I1.1"].current.point.toFixed(1)}），并以 ARC-AGI-3（私有集 72.6%）作交互参考`,
+      en: `Folded into Epoch Capabilities Index ECI (I1.1: ${indById["I1.1"].current.point.toFixed(1)}) with ARC-AGI-3 (72.6% private) as context`,
     },
   },
 ];
 
-export const SOURCES: readonly SourceEntry[] = [
-  {
-    id: 1,
-    title: "AI R&D-relevant model capabilities are improving rapidly and are getting harder to measure",
-    publisher: "METR",
-    date: "2026-11-20",
-    url: "https://metr.org/blog/2026-11-20-q4-2026-capability-update/",
-    note: {
-      zh: "TH1.1+TH2 40h 视界、3.61 月翻倍周期、Lifecycle Cost 折半效应与不可验证判断鸿沟。",
-      en: "40h TH1.1+TH2 horizon, 3.61-mo doubling, Lifecycle Cost halving & unverifiable judgment gap.",
-    },
-  },
-  {
-    id: 2,
-    title: "Independent Assessment of AI R&D Acceleration at Anthropic",
-    publisher: "METR",
-    date: "2026-11-05",
-    url: "https://metr.org/blog/2026-11-05-anthropic-ai-rd-acceleration-assessment/",
-    note: {
-      zh: "高权限内部审计：Anthropic 能力进展提速至 ~1.9×（CI 1.5–2.8×），主因人机协同研发。",
-      en: "High-access audit: ~1.9× capability pace (CI 1.5–2.8×), primarily HITL AI-assisted R&D.",
-    },
-  },
-  {
-    id: 3,
-    title: "Research acceleration: The jagged frontier",
-    publisher: "OpenAI",
-    date: "2026-11-18",
-    url: "https://openai.com/index/research-acceleration-jagged-frontier/",
-    note: {
-      zh: "内部研发任务锯齿分布（监控 79% / 启动 35% / 推理栈 25%）、日均 $2,400 代理消耗。",
-      en: "Jagged internal uplift (79% monitoring / 35% launching / 25% serving code), $2,400/day median spend.",
-    },
-  },
-  {
-    id: 4,
-    title: "Trends in AI",
-    publisher: "Epoch AI",
-    date: "2026-11-05",
-    url: "https://epoch.ai/trends",
-    note: {
-      zh: "+14 ECI/年、训练算力 5×/年、GW 数据中心 2.1 年建站周期、芯片算力增速 2.5×/年。",
-      en: "+14 ECI/yr, 5×/yr training compute, 2.1-yr GW build time, 2.5×/yr chip compute sales growth.",
-    },
-  },
-  {
-    id: 5,
-    title: "The plunging price of thought",
-    publisher: "Epoch AI",
-    date: "2026-09-22",
-    url: "https://epoch.ai/publications/the-plunging-price-of-thought",
-    note: {
-      zh: "固定能力推理价格每季下降 47%（~13×/年）；GPQA-75% 18 个月下降 725× 至 $0.0004。",
-      en: "Fixed-capability cost falling 47%/quarter (~13×/yr); GPQA-75% dropped 725× to $0.0004.",
-    },
-  },
-  {
-    id: 6,
-    title: "Benchmarked Models & Epoch Capabilities Index (ECI) CSV",
-    publisher: "Epoch AI",
-    date: "2026-12-11",
-    url: "https://epoch.ai/data/benchmarked_models.csv",
-    note: {
-      zh: "ECI 前沿序列：GPT-4 121.6 → o3 147.0 → GPT-5.2 Pro 157.4 → GPT-6.3 Astra 174.7。",
-      en: "ECI frontier series: GPT-4 121.6 → o3 147.0 → GPT-5.2 Pro 157.4 → GPT-6.3 Astra 174.7.",
-    },
-  },
-  {
-    id: 7,
-    title: "Frontier AI Models Training Compute Dataset CSV",
-    publisher: "Epoch AI",
-    date: "2026-12",
-    url: "https://epoch.ai/data/frontier_ai_models.csv",
-    note: {
-      zh: "训练算力历史峰值：GPT-3 3.14e23 → GPT-4 2.1e25 → Grok 4 5e26 → GPT-6 Astra 9.4e26 FLOP。",
-      en: "Training compute frontier: GPT-3 3.14e23 → GPT-4 2.1e25 → Grok 4 5e26 → GPT-6 Astra 9.4e26 FLOP.",
-    },
-  },
-  {
-    id: 8,
-    title: "FrontierMath (Tiers 1–4 & Open Problems)",
-    publisher: "Epoch AI",
-    date: "2026-11",
-    url: "https://epoch.ai/frontiermath",
-    note: {
-      zh: "Tiers 1–3 达 95.1%、Tier 4 达 98–100%，开放 Erdős 问题为 10.3%。",
-      en: "Tiers 1–3 at 95.1%, Tier 4 at 98–100%, open Erdős problems at 10.3%.",
-    },
-  },
-  {
-    id: 9,
-    title: "ARC Prize 2026 Results (ARC-AGI-2 & ARC-AGI-3)",
-    publisher: "ARC Prize Foundation",
-    date: "2026-11",
-    url: "https://arcprize.org/competitions/2026",
-    note: {
-      zh: "ARC-AGI-2 私有集达 91.3%，ARC-AGI-3 交互环境私有集 72.6% / 公开集 81.2%。",
-      en: "ARC-AGI-2 91.3% private, ARC-AGI-3 interactive environment 72.6% private / 81.2% public.",
-    },
-  },
-  {
-    id: 10,
-    title: "Remote Labor Index (RLI) Leaderboard",
-    publisher: "Scale AI & CAIS",
-    date: "2026-12",
-    url: "https://labs.scale.com/leaderboard/rli",
-    note: {
-      zh: "真实付费自由职业验收率：Fable 5.2 41.25% / Neon 23.33% / Opus 5.5 21.25% / GPT-6 Astra 20.83%。",
-      en: "Real paid freelance acceptance: Fable 5.2 41.25% / Neon 23.33% / Opus 5.5 21.25% / GPT-6 Astra 20.83%.",
-    },
-  },
-  {
-    id: 11,
-    title: "Global Humanoid Robot Shipments Top 16,000 Units in Q3 2026",
-    publisher: "Counterpoint Research",
-    date: "2026-11",
-    url: "https://counterpointresearch.com/en/insights/global-humanoid-robot-shipments-top-16000-units-in-q3-2026-as-service",
-    note: {
-      zh: "2026 前三季累计出货超 3.8 万台（全年预计 >5 万），制造业占比约 13%。",
-      en: "Cumulative Q1–Q3 2026 shipments topped 38,000 units (>50k FY26e); ~13% manufacturing share.",
-    },
-  },
-  {
-    id: 12,
-    title: "Humanoid Shipments vs. Real Factory Work (CAS / IDC / Counterpoint)",
-    publisher: "Industry Synthesis / CAS",
-    date: "2026-12-08",
-    url: "https://robopallas.com/insights/humanoid-shipments-vs-factory-deployment-2026",
-    note: {
-      zh: "中科院与 IDC 统计：约 69–80% 人形出货流向演示、教育与采数，工业可重复作业占比约 10%。",
-      en: "CAS & IDC: ~69–80% of humanoid shipments go to demos, education & data rigs; ~10% repeatable factory work.",
-    },
-  },
-  {
-    id: 13,
-    title: "Global AI Investment Is Forecast to Exceed $1 Trillion in 2026",
-    publisher: "Goldman Sachs Research",
-    date: "2026-08-07",
-    url: "https://www.goldmansachs.com/insights/articles/global-investment-is-forecast-to-exceed-1-trillion-in-2026",
-    note: {
-      zh: "2026 全球 AI 投资超 1 万亿美元，北美头部云厂商资本开支约 $600–800B。",
-      en: "Global AI investment >$1T in 2026; US hyperscaler Capex ~$600–800B.",
-    },
-  },
-  {
-    id: 14,
-    title: "Energy and AI — Energy Demand from AI",
-    publisher: "International Energy Agency (IEA)",
-    date: "2026",
-    url: "https://www.iea.org/reports/energy-and-ai/energy-demand-from-ai",
-    note: {
-      zh: "电网并网、主变压器与变电站成为 2027–2028 AI 算力扩张关键物理瓶颈。",
-      en: "Grid interconnection, transformers, and substations emerge as key 2027–2028 physical constraints.",
-    },
-  },
-  {
-    id: 15,
-    title: "When Will the First General AI Be Announced?",
-    publisher: "Metaculus",
-    date: "2026-11",
-    url: "https://www.metaculus.com/questions/5121/date-of-artificial-general-intelligence/",
-    note: {
-      zh: "预测社区综合给出的 AGI 50% 概率实现年份已从 2022 年的 2056 年前移至 2030–2033 年（外部预测对照，不参与本模型计分）。",
-      en: "Community 50%-probability AGI arrival year moved from 2056 (in 2022) to 2030–2033 (external reference, not used in index scoring).",
-    },
-  },
-  {
-    id: 16,
-    title: "Recursive Self-Improvement and the Pace of AI Progress (WP 2026-04)",
-    publisher: "Anthropic",
-    date: "2026-12-10",
-    url: "https://www.anthropic.com/research/working-papers/2026-04/recursive-self-improvement-and-the-pace-of-ai-progress.pdf",
-    note: {
-      zh: "用半内生经济增长模型定量解释前沿实验室近期能力加速机制。",
-      en: "Semi-endogenous economic model interpreting observed frontier capability acceleration.",
-    },
-  },
-  {
-    id: 17,
-    title: "US Data Center Power Demand Projected to Double by 2027",
-    publisher: "Goldman Sachs Research",
-    date: "2026-05-20",
-    url: "https://www.goldmansachs.com/insights/articles/us-data-center-power-demand-projected-to-double-by-2027",
-    note: {
-      zh: "美国数据中心电力负荷预计从 2025 年 31 GW 增至 2027 年 66 GW。",
-      en: "US datacenter power demand forecast to double from 31 GW (2025) to 66 GW (2027).",
-    },
-  },
-  {
-    id: 18,
-    title: "Data on AI Companies",
-    publisher: "Epoch AI",
-    date: "2026-12-05",
-    url: "https://epoch.ai/data/ai-companies",
-    note: {
-      zh: "前沿 AI 公司营收、融资、员工与算力数据库。",
-      en: "Database of frontier AI company revenue, funding, headcount, and compute.",
-    },
-  },
-  {
-    id: 19,
-    title: "OpenAI Trails Internal Targets in Year-End Push to Increase Revenue",
-    publisher: "The Wall Street Journal",
-    date: "2026-12-03",
-    url: "https://www.wsj.com/tech/ai/anthropic-ipo-openai-funding-a98add56",
-    note: {
-      zh: "2026 年 11 月底 OpenAI 年化营收约 $50B，同期 Anthropic 升至 $75–89B 区间。",
-      en: "OpenAI ended Nov 2026 around $50B annualized revenue while Anthropic rose to $75–89B.",
-    },
-  },
-];
+export const SOURCES: readonly SourceEntry[] = telemetry.sources.map((s) => ({
+  ...s,
+}));

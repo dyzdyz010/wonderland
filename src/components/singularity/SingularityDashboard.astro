@@ -2,6 +2,7 @@
 import type { Locale } from "../../i18n/config";
 import {
   BASELINE_DATE,
+  BASELINE_PERIOD,
   BASELINE_RAW,
   BASELINE_TELEMETRY,
   COUNTER_SIGNALS,
@@ -9,6 +10,7 @@ import {
   ELASTICITY_PRESETS,
   HISTORICAL_SNAPSHOTS,
   INDICATORS,
+  MACRO_CONTEXT,
   MACRO_KNOB_META,
   METACULUS_REFERENCE,
   PILLARS,
@@ -25,7 +27,16 @@ import {
   runHaltonQMC,
 } from "../../features/singularity/model";
 import { formatRawShort } from "../../features/singularity/charts";
-import { REGIME_LABELS, UI_COPY } from "../../features/singularity/ui-copy";
+import {
+  formatHistoryTitle,
+  formatKappaSub,
+  formatMetaculusNote,
+  formatMethodSummary,
+  formatScenarioActiveNotice,
+  formatSourcesTitle,
+  REGIME_LABELS,
+  UI_COPY,
+} from "../../features/singularity/ui-copy";
 
 interface Props {
   locale: Locale;
@@ -83,12 +94,12 @@ const initPhysInd = indById[initPhysBn.id];
             [{METACULUS_REFERENCE.sourceId}]
           </a>
         </div>
-        <div class="sd-meta-note">{c.metaculusNote}</div>
+        <div class="sd-meta-note">{formatMetaculusNote(locale, METACULUS_REFERENCE.probBy2029)}</div>
       </aside>
     </div>
 
     <div class="sd-sim-banner" data-sim-banner hidden>
-      <span data-sim-banner-text>{c.scenarioActiveNotice}</span>
+      <span data-sim-banner-text>{formatScenarioActiveNotice(locale, BASELINE_PERIOD)}</span>
       <button type="button" class="sd-inline-reset" data-reset-btn>{c.resetBtn}</button>
     </div>
   </section>
@@ -286,7 +297,7 @@ const initPhysInd = indById[initPhysBn.id];
       <div class="sd-kappa-row">
         <div>
           <div class="sd-kappa-k">{c.kappaLabel} κ<sub>rev</sub></div>
-          <div class="sd-kappa-sub sd-num" data-el="kappa-sub">{c.kappaSub}</div>
+          <div class="sd-kappa-sub sd-num" data-el="kappa-sub">{formatKappaSub(locale, MACRO_CONTEXT.externalArrUsdB, MACRO_CONTEXT.hyperscalerCapexUsdB)}</div>
         </div>
         <div class="sd-kappa-val sd-num" data-el="kappa-rev">{baseDyn.kappaRev.toFixed(2)}×</div>
       </div>
@@ -553,7 +564,7 @@ const initPhysInd = indById[initPhysBn.id];
   <section class="sd-card sd-section">
     <div class="sd-sec-head">
       <div>
-        <h2 class="sd-sec-title">{c.historyTitle}</h2>
+        <h2 class="sd-sec-title">{formatHistoryTitle(locale, HISTORICAL_SNAPSHOTS[0].period, HISTORICAL_SNAPSHOTS[HISTORICAL_SNAPSHOTS.length - 1].period)}</h2>
         <p class="sd-sec-desc">{c.historyDesc}</p>
       </div>
       <div class="sd-hist-toggles">
@@ -801,7 +812,7 @@ const initPhysInd = indById[initPhysBn.id];
   <!-- ==================== LAYER 3C: METHODOLOGY & SOURCES ==================== -->
   <section class="sd-card sd-section">
     <details class="sd-method-details">
-      <summary class="sd-method-summary">{c.methodSummary}</summary>
+      <summary class="sd-method-summary">{formatMethodSummary(locale, SOURCES.length)}</summary>
 
       <div class="sd-method-body">
         <h3>{c.mathTitle}</h3>
@@ -878,8 +889,8 @@ const initPhysInd = indById[initPhysBn.id];
             <p>
               {
                 locale === "zh"
-                  ? "未发布基准在早期截面记为 null，以 2026-12 全量 12/12 实测为锚点，在相邻截面精确重合的指标子集上逐期向后链式回推。"
-                  : "Pre-launch benchmarks are marked null; historical levels chain backward from Dec 2026 over exact overlapping indicator subsets."
+                  ? `未发布基准在早期截面记为 null，以 ${BASELINE_PERIOD} 全量 12/12 实测为锚点，在相邻截面精确重合的指标子集上逐期向后链式回推。`
+                  : `Pre-launch benchmarks are marked null; historical levels chain backward from ${BASELINE_PERIOD} over exact overlapping indicator subsets.`
               }
             </p>
           </div>
@@ -901,7 +912,7 @@ const initPhysInd = indById[initPhysBn.id];
           }
         </div>
 
-        <h3>{c.sourcesTitle}</h3>
+        <h3>{formatSourcesTitle(locale, BASELINE_DATE)}</h3>
         <ol class="sd-sources-list">
           {
             SOURCES.map((src) => (
@@ -1003,7 +1014,7 @@ const initPhysInd = indById[initPhysBn.id];
 
     const locale = (root.dataset.locale === "en" ? "en" : "zh") as Locale;
     const copy = UI_COPY[locale];
-    const baseGlobal = Number(root.dataset.baseGlobal || "44.45");
+    const baseGlobal = Number(root.dataset.baseGlobal || evaluateSnapshot(BASELINE_RAW, INDICATORS, PILLARS, DEFAULT_ELASTICITY).sGlobal.toFixed(2));
 
     const knobs: MacroKnobs = { k1: 0, k2: 0, k3: 0, k4: 0 };
     let elastId: ElasticityConfig["id"] = "default";

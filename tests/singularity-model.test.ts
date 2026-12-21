@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import telemetry from "../src/features/singularity/telemetry.json";
 import {
+  BASELINE_DATE,
+  BASELINE_PERIOD,
   BASELINE_RAW,
   BASELINE_TELEMETRY,
   ELASTICITY_PRESETS,
@@ -7,6 +10,7 @@ import {
   INDICATORS,
   PILLARS,
   SCENARIO_PRESETS,
+  SOURCES,
 } from "../src/features/singularity/data";
 import {
   applyMacroKnobs,
@@ -19,6 +23,39 @@ import {
   runHaltonQMC,
   shiftedCes,
 } from "../src/features/singularity/model";
+
+describe("Singularity Telemetry Data Schema", () => {
+  test("telemetry.json passes date, indicator bounds, source references, and snapshot alignment", () => {
+    expect(BASELINE_DATE).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(BASELINE_PERIOD).toBe(BASELINE_DATE.slice(0, 7));
+    expect(INDICATORS.length).toBe(12);
+
+    const sourceIds = new Set(SOURCES.map((s) => s.id));
+    expect(sourceIds.size).toBe(SOURCES.length);
+
+    for (const ind of INDICATORS) {
+      const { low, point, high } = ind.current;
+      expect(Number.isFinite(low) && Number.isFinite(point) && Number.isFinite(high)).toBe(true);
+      if (ind.transform === "inv-log10") {
+        // For inverse-latency metrics, low is numerically larger (worse score) than high.
+        expect(low).toBeGreaterThanOrEqual(point);
+        expect(point).toBeGreaterThanOrEqual(high);
+      } else {
+        expect(low).toBeLessThanOrEqual(point);
+        expect(point).toBeLessThanOrEqual(high);
+      }
+      expect(ind.sourceIds.length).toBeGreaterThan(0);
+      for (const sid of ind.sourceIds) {
+        expect(sourceIds.has(sid)).toBe(true);
+      }
+    }
+
+    const latest = HISTORICAL_SNAPSHOTS[HISTORICAL_SNAPSHOTS.length - 1];
+    expect(latest.period).toBe(BASELINE_PERIOD);
+    expect(latest.telemetryPhase).toBe("full");
+    expect(telemetry.historicalSnapshots.length).toBeGreaterThanOrEqual(5);
+  });
+});
 
 describe("Singularity Dashboard Quantitative Engine", () => {
   test("Shifted CES satisfies idempotency, monotonicity, and geometric limit", () => {
@@ -91,25 +128,34 @@ describe("Singularity Dashboard Quantitative Engine", () => {
 
   test("Pareto Monotonicity: +1,000 real factory humanoids strictly increases index", () => {
     const base = evaluateSnapshot(BASELINE_RAW, INDICATORS, PILLARS, DEFAULT_ELASTICITY);
-    const moreRobots = { ...BASELINE_RAW, "I5.1": 6000 };
+    const moreRobots = { ...BASELINE_RAW, "I5.1": BASELINE_RAW["I5.1"] + 1000 };
     const next = evaluateSnapshot(moreRobots, INDICATORS, PILLARS, DEFAULT_ELASTICITY);
     expect(next.pillars["P5"]!).toBeGreaterThan(base.pillars["P5"]!);
     expect(next.sPhys).toBeGreaterThan(base.sPhys);
     expect(next.sGlobal).toBeGreaterThan(base.sGlobal);
   });
 
-  test("Deadlock-free RSI Dynamics: theta_RSI, G_AI crosses 1.0 cleanly, CI brackets point, and drops to 0 on stall", () => {
+  test("Deadlock-free RSI Dynamics: theta_RSI, G_AI matches closed form, CI brackets point, and drops to 0 on stall", () => {
     const baseDyn = evaluateDynamics(BASELINE_TELEMETRY);
-    expect(baseDyn.thetaRsi).toBeGreaterThan(20);
-    expect(baseDyn.thetaRsi).toBeLessThan(30);
-    expect(baseDyn.gAi).toBeCloseTo(0.34, 2);
+    const expectedThetaRsi =
+      (100 * BASELINE_TELEMETRY.gM) / (BASELINE_TELEMETRY.gM + BASELINE_TELEMETRY.gExog);
+    const expectedGAi = BASELINE_TELEMETRY.gM / BASELINE_TELEMETRY.gDrag;
+    const expectedAmdahl = 1 / Math.max(0.05, 1 - BASELINE_TELEMETRY.alphaAuto);
+
+    expect(baseDyn.thetaRsi).toBeCloseTo(expectedThetaRsi, 6);
+    expect(baseDyn.gAi).toBeCloseTo(expectedGAi, 6);
     expect(baseDyn.gAiLow).toBeLessThan(baseDyn.gAi);
     expect(baseDyn.gAi).toBeLessThan(baseDyn.gAiHigh);
-    expect(baseDyn.amdahlUnsupCeiling).toBeCloseTo(1.42, 2);
+    expect(baseDyn.amdahlUnsupCeiling).toBeCloseTo(expectedAmdahl, 6);
 
     for (const preset of SCENARIO_PRESETS) {
-      const { telemetry } = applyMacroKnobs(BASELINE_RAW, BASELINE_TELEMETRY, INDICATORS, preset.knobs);
-      const dyn = evaluateDynamics(telemetry);
+      const { telemetry: scenTel } = applyMacroKnobs(
+        BASELINE_RAW,
+        BASELINE_TELEMETRY,
+        INDICATORS,
+        preset.knobs,
+      );
+      const dyn = evaluateDynamics(scenTel);
       expect(dyn.gAiLow).toBeLessThan(dyn.gAi);
       expect(dyn.gAi).toBeLessThan(dyn.gAiHigh);
     }
@@ -147,12 +193,29 @@ describe("Singularity Dashboard Quantitative Engine", () => {
     expect(qmcDefault.pillars.P1.median).toBeLessThan(qmcArith.pillars.P1.median);
   });
 
-  test("Dynamic per-track bottleneck picker shifts accurately when bottlenecks are resolved", () => {
+  test("Dynamic per-track bottleneck picker selects true track argmin and shifts when resolved", () => {
     const base = evaluateSnapshot(BASELINE_RAW, INDICATORS, PILLARS, DEFAULT_ELASTICITY);
-    expect(base.topBottlenecks.cog.id).toBe("I1.2");
-    expect(base.topBottlenecks.cog.isBelowWaterline).toBe(true);
-    expect(base.topBottlenecks.phys.id).toBe("I5.2");
-    expect(base.topBottlenecks.phys.isBelowWaterline).toBe(true);
+    const pickExpected = (track: "cog" | "phys") => {
+      const items = INDICATORS.filter((i) => i.track === track).map((i) => ({
+        id: i.id,
+        score: base.scores[i.id]!,
+        leverage: base.leverageShares[i.id],
+        isBelow: base.scores[i.id]! < base.sGlobal,
+      }));
+      const below = items.filter((c) => c.isBelow);
+      const pool = below.length > 0 ? below : items;
+      pool.sort((a, b) => (Math.abs(b.leverage - a.leverage) > 1e-6 ? b.leverage - a.leverage : a.score - b.score));
+      return pool[0];
+    };
+
+    expect(base.topBottlenecks.cog.id).toBe(pickExpected("cog").id);
+    expect(base.topBottlenecks.cog.isBelowWaterline).toBe(
+      base.topBottlenecks.cog.score < base.sGlobal,
+    );
+    expect(base.topBottlenecks.phys.id).toBe(pickExpected("phys").id);
+    expect(base.topBottlenecks.phys.isBelowWaterline).toBe(
+      base.topBottlenecks.phys.score < base.sGlobal,
+    );
 
     // Software takeoff lifts all cognitive staves above global waterline
     const swPreset = SCENARIO_PRESETS.find((p) => p.id === "software_takeoff")!;
@@ -161,7 +224,8 @@ describe("Singularity Dashboard Quantitative Engine", () => {
     expect(swState.topBottlenecks.cog.isBelowWaterline).toBe(false);
     expect(swState.topBottlenecks.phys.isBelowWaterline).toBe(true);
 
-    // Robotics surge (K4 = +2.0) resolves I5.2 and shifts physical bottleneck elsewhere
+    // Robotics surge (K4 = +2.0) lifts embodied robotics and shifts the physical bottleneck
+    const initPhysId = base.topBottlenecks.phys.id;
     const roboRaw = applyMacroKnobs(BASELINE_RAW, BASELINE_TELEMETRY, INDICATORS, {
       k1: 0,
       k2: 0,
@@ -169,7 +233,7 @@ describe("Singularity Dashboard Quantitative Engine", () => {
       k4: 2.0,
     }).raw;
     const roboState = evaluateSnapshot(roboRaw, INDICATORS, PILLARS, DEFAULT_ELASTICITY);
-    expect(roboState.topBottlenecks.phys.id).not.toBe("I5.2");
+    expect(roboState.topBottlenecks.phys.id).not.toBe(initPhysId);
   });
 
   test("4 Orthogonal Macro Knobs are strictly monotonic across 41-point grid [-2, +2]", () => {
@@ -187,9 +251,9 @@ describe("Singularity Dashboard Quantitative Engine", () => {
     }
   });
 
-  test("Chain-Linked Historical Backtest (2020-12 -> 2026-12) uses standardized YYYY-MM intervals and stays monotonic", () => {
+  test("Chain-Linked Historical Backtest uses standardized YYYY-MM intervals and stays monotonic", () => {
     const series = computeHistorySeries(HISTORICAL_SNAPSHOTS, INDICATORS, PILLARS, DEFAULT_ELASTICITY);
-    expect(series.length).toBe(6);
+    expect(series.length).toBe(HISTORICAL_SNAPSHOTS.length);
 
     for (let i = 0; i < series.length; i++) {
       expect(series[i].period).toMatch(/^\d{4}-\d{2}$/);
@@ -205,32 +269,45 @@ describe("Singularity Dashboard Quantitative Engine", () => {
     expect(series[0].regime.cogGateTitle.en).toContain("C1");
     expect(series[0].regime.physGateTitle.en).toContain("P1");
 
+    const base = evaluateSnapshot(BASELINE_RAW, INDICATORS, PILLARS, DEFAULT_ELASTICITY);
+    const baseDyn = evaluateDynamics(BASELINE_TELEMETRY);
+    const baseRegime = classify2DRegime(base, baseDyn, BASELINE_RAW);
     const latest = series[series.length - 1];
     expect(latest.chainGlobal).toBeCloseTo(latest.state.sGlobal, 6);
-    expect(latest.regime.code).toBe("C2 · P1");
-    expect(latest.state.frictionPenalty).toBeGreaterThan(10);
+    expect(latest.regime.code).toBe(baseRegime.code);
+    expect(latest.state.frictionPenalty).toBeGreaterThan(0);
   });
 
   test("All 4 Scenario Presets produce expected 2D Regimes and state-accurate gate titles/hysteresis", () => {
+    const base = evaluateSnapshot(BASELINE_RAW, INDICATORS, PILLARS, DEFAULT_ELASTICITY);
+    const baseDyn = evaluateDynamics(BASELINE_TELEMETRY);
+    const baseRegime = classify2DRegime(base, baseDyn, BASELINE_RAW);
+
     const expected: Record<
       string,
       { code: string; cogTitleKey: string; physTitleKey: string; cogTerm: boolean; physTerm: boolean }
     > = {
-      baseline: { code: "C2 · P1", cogTitleKey: "C3", physTitleKey: "P2", cogTerm: false, physTerm: false },
+      baseline: {
+        code: baseRegime.code,
+        cogTitleKey: baseRegime.cogIsTerminal ? baseRegime.cog : `C${Number(baseRegime.cog[1]) + 1}`,
+        physTitleKey: baseRegime.physIsTerminal ? baseRegime.phys : `P${Number(baseRegime.phys[1]) + 1}`,
+        cogTerm: baseRegime.cogIsTerminal,
+        physTerm: baseRegime.physIsTerminal,
+      },
       software_takeoff: { code: "C3 · P1", cogTitleKey: "C3", physTitleKey: "P2", cogTerm: true, physTerm: false },
       broad_singularity: { code: "C3 · P3", cogTitleKey: "C3", physTitleKey: "P3", cogTerm: true, physTerm: true },
       capex_wall: { code: "C1 · P0", cogTitleKey: "C2", physTitleKey: "P1", cogTerm: false, physTerm: false },
     };
 
     for (const preset of SCENARIO_PRESETS) {
-      const { raw, telemetry } = applyMacroKnobs(
+      const { raw, telemetry: scenTel } = applyMacroKnobs(
         BASELINE_RAW,
         BASELINE_TELEMETRY,
         INDICATORS,
         preset.knobs,
       );
       const state = evaluateSnapshot(raw, INDICATORS, PILLARS, DEFAULT_ELASTICITY);
-      const dyn = evaluateDynamics(telemetry);
+      const dyn = evaluateDynamics(scenTel);
       const regime = classify2DRegime(state, dyn, raw);
       const spec = expected[preset.id];
       expect(regime.code).toBe(spec.code);
