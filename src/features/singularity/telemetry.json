@@ -1,5 +1,5 @@
 {
-  "baselineDate": "2026-12-21",
+  "baselineDate": "2026-12-22",
   "metaculusReference": {
     "medianRange": "2030–2033",
     "probBy2029": "~25%",
@@ -35,29 +35,29 @@
   },
   "indicators": {
     "I1.1": {
-      "low": 171.0,
-      "point": 174.7,
-      "high": 178.9,
+      "low": 172.7,
+      "point": 177.4,
+      "high": 182.8,
       "provenance": "M",
-      "displayValue": { "zh": "174.7 ECI", "en": "174.7 ECI" },
-      "ciDisplay": "171.0–178.9",
+      "displayValue": { "zh": "177.4 ECI", "en": "177.4 ECI" },
+      "ciDisplay": "172.7–182.8",
       "sourceIds": [4, 6],
       "definition": {
-        "zh": "基于项目反应理论（IRT）跨 40+ 基准拼接的前沿综合智能标尺，GPT-6.3 Astra (2026-12) 达 174.7。",
-        "en": "IRT composite across 40+ frontier evals; GPT-6.3 Astra reached 174.7 on Dec 11, 2026."
+        "zh": "基于项目反应理论（IRT）跨 40+ 基准拼接的前沿综合智能标尺，GPT-Ada (2026-12-21，Voyager 定向内测) 达 177.39（前代 GPT-6.3 Astra 为 174.75）。",
+        "en": "IRT composite across 40+ frontier evals; GPT-Ada (Voyager limited access) reached 177.39 on Dec 21, 2026 (prior GPT-6.3 Astra: 174.75)."
       }
     },
     "I1.2": {
-      "low": 25.3,
-      "point": 30.9,
-      "high": 36.5,
+      "low": 30.9,
+      "point": 36.8,
+      "high": 42.7,
       "provenance": "M",
-      "displayValue": { "zh": "30.9%", "en": "30.9%" },
-      "ciDisplay": "25.3–36.5%",
+      "displayValue": { "zh": "36.8%", "en": "36.8%" },
+      "ciDisplay": "30.9–42.7%",
       "sourceIds": [8],
       "definition": {
-        "zh": "衡量无预设标准解的开放科研级数学发现率（FrontierMath Erdős 68 题，Lean 4 校验）；GPT-6.3 Astra (max) 于 2026-12-12 达 21/68（30.9% ± 5.6%），封闭 Tiers 1–4 达 95–100%。",
-        "en": "Unsolved research-level math discovery rate (FrontierMath Erdős 68 problems, Lean 4 verified); GPT-6.3 Astra (max) reached 21/68 (30.9% ± 5.6%) on Dec 12, 2026, while closed Tiers 1–4 sit at 95–100%."
+        "zh": "衡量无预设标准解的开放科研级数学发现率（FrontierMath Erdős 68 题，Lean 4 校验）；GPT-Ada (max) 于 2026-12-21 榜单更新达 36.8% ± 5.9%（25/68，GPT-6.3 Astra 为 30.9%），封闭 Tiers 1–4 达 95–100%。",
+        "en": "Unsolved research-level math discovery rate (FrontierMath Erdős 68 problems, Lean 4 verified); GPT-Ada (max) reached 36.8% ± 5.9% (25/68) on Dec 21, 2026 (prior GPT-6.3 Astra: 30.9%), while closed Tiers 1–4 sit at 95–100%."
       }
     },
     "I2.1": {
@@ -393,11 +393,11 @@
       "id": 6,
       "title": "Benchmarked Models & Epoch Capabilities Index (ECI) CSV",
       "publisher": "Epoch AI",
-      "date": "2026-12-11",
+      "date": "2026-12-21",
       "url": "https://epoch.ai/data/benchmarked_models.csv",
       "note": {
-        "zh": "ECI 前沿序列：GPT-4 121.6 → o3 147.0 → GPT-5.2 Pro 157.4 → GPT-6.3 Astra 174.7。",
-        "en": "ECI frontier series: GPT-4 121.6 → o3 147.0 → GPT-5.2 Pro 157.4 → GPT-6.3 Astra 174.7."
+        "zh": "ECI 前沿序列：GPT-4 121.6 → o3 147.0 → GPT-5.2 Pro 157.4 → GPT-6.3 Astra 174.75 → GPT-Ada 177.39（Voyager 定向内测）。",
+        "en": "ECI frontier series: GPT-4 121.6 → o3 147.0 → GPT-5.2 Pro 157.4 → GPT-6.3 Astra 174.75 → GPT-Ada 177.39 (Voyager limited access)."
       }
     },
     {
@@ -415,11 +415,11 @@
       "id": 8,
       "title": "FrontierMath Erdős & Open Problems",
       "publisher": "Epoch AI",
-      "date": "2026-12-16",
+      "date": "2026-12-21",
       "url": "https://epoch.ai/benchmarks/frontiermath-erdos",
       "note": {
-        "zh": "Erdős 68 题（Lean 4 校验）：GPT-6.3 Astra (max) 30.9% ± 5.6% (21/68，12-12 评测)、GPT-6.2 Sol 11.8% (8/68)、GPT-6.2 Astra 10.3% (7/68)、Gemini 4 Neon 7.4% (5/68)；Open Problems 49 题截至 12-18 AI 独立解出 8 题、人机协作 6 题。",
-        "en": "Erdős 68 problems (Lean 4 verified): GPT-6.3 Astra (max) 30.9% ± 5.6% (21/68, Dec 12), GPT-6.2 Sol 11.8% (8/68), GPT-6.2 Astra 10.3% (7/68), Gemini 4 Neon 7.4% (5/68); Open Problems (Dec 18, 49 items): 8 AI-solved, 6 human+AI."
+        "zh": "Erdős 68 题（Lean 4 校验，12-21 榜单更新，23 模型）：GPT-Ada (max) 36.8% ± 5.9% (25/68)、GPT-6.3 Astra (max) 30.9% ± 5.6% (21/68)、GPT-6.2 Sol 11.8% (8/68)、GPT-6.2 Astra 10.3% (7/68)、Gemini 4 Neon 7.4% (5/68)；Open Problems 49 题截至 12-18 AI 独立解出 8 题、人机协作 6 题。",
+        "en": "Erdős 68 problems (Lean 4 verified, Dec 21 leaderboard, 23 models): GPT-Ada (max) 36.8% ± 5.9% (25/68), GPT-6.3 Astra (max) 30.9% ± 5.6% (21/68), GPT-6.2 Sol 11.8% (8/68), GPT-6.2 Astra 10.3% (7/68), Gemini 4 Neon 7.4% (5/68); Open Problems (Dec 18, 49 items): 8 AI-solved, 6 human+AI."
       }
     },
     {
@@ -565,6 +565,17 @@
       "note": {
         "zh": "I1.2 开放数学 10.3% → 30.9%（GPT-6.3 Astra max 21/68）；认知轨主瓶颈切至 I2.2",
         "en": "I1.2 Open Math 10.3% → 30.9% (GPT-6.3 Astra max 21/68); cog bottleneck shifted to I2.2"
+      }
+    },
+    {
+      "date": "2026-12-22",
+      "sGlobal": 49.04,
+      "sCog": 57.3,
+      "sPhys": 42.59,
+      "changed": true,
+      "note": {
+        "zh": "GPT-Ada (Voyager) 刷新两项前沿基准：I1.1 ECI 174.7 → 177.4（177.39），I1.2 开放数学 30.9% → 36.8%（25/68）；主瓶颈维持 I2.2 / I5.2",
+        "en": "GPT-Ada (Voyager) raised both frontier benchmarks: I1.1 ECI 174.7 → 177.4 (177.39), I1.2 Open Math 30.9% → 36.8% (25/68); bottlenecks remain I2.2 / I5.2"
       }
     }
   ]
