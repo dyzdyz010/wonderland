@@ -1,5 +1,5 @@
 {
-  "baselineDate": "2026-12-22",
+  "baselineDate": "2026-12-23",
   "metaculusReference": {
     "medianRange": "2030–2033",
     "probBy2029": "~25%",
@@ -113,16 +113,16 @@
       }
     },
     "I4.1": {
-      "low": 22.0,
-      "point": 28.6,
-      "high": 36.0,
+      "low": 32.4,
+      "point": 39.2,
+      "high": 45.5,
       "provenance": "M",
-      "displayValue": { "zh": "28.6%", "en": "28.6%" },
-      "ciDisplay": "22.0–36.0%",
-      "sourceIds": [10],
+      "displayValue": { "zh": "39.2%", "en": "39.2%" },
+      "ciDisplay": "32.4–45.5%",
+      "sourceIds": [10, 20],
       "definition": {
-        "zh": "Scale AI / CAIS 真实付费自由职业项目端到端客户验收率，取三大独立模型家族 Top-3 均值（41.25% / 23.33% / 21.25%）。",
-        "en": "End-to-end client acceptance on paid freelance jobs (Scale/CAIS), averaged over top-3 models (41.25%, 23.33%, 21.25%)."
+        "zh": "CAIS / Scale AI 真实付费自由职业项目端到端客户验收率（n=240），延续 Top-3 模型均值口径：Claude Opus 5.6 (Max) 52.92% / Fable 5.2 (High) 41.25% / Gemini 4 Neon 23.33% = 39.2%（注：若按三大独立模型家族均值则为 32.4%，含 GPT-6 Astra 20.83%；Scale 页面尚未同步 Opus 5.6）。",
+        "en": "End-to-end client acceptance on paid freelance jobs (CAIS/Scale AI, n=240), keeping the top-3 models mean: Claude Opus 5.6 (Max) 52.92%, Fable 5.2 (High) 41.25%, Gemini 4 Neon 23.33% = 39.2% (top-3 distinct families incl. GPT-6 Astra 20.83% = 32.4%; Scale web leaderboard still pending Opus 5.6 sync)."
       }
     },
     "I4.2": {
@@ -437,11 +437,11 @@
       "id": 10,
       "title": "Remote Labor Index (RLI) Leaderboard",
       "publisher": "Scale AI & CAIS",
-      "date": "2026-12",
+      "date": "2026-12-21",
       "url": "https://labs.scale.com/leaderboard/rli",
       "note": {
-        "zh": "真实付费自由职业验收率：Fable 5.2 41.25% / Neon 23.33% / Opus 5.5 21.25% / GPT-6 Astra 20.83%。",
-        "en": "Real paid freelance acceptance: Fable 5.2 41.25% / Neon 23.33% / Opus 5.5 21.25% / GPT-6 Astra 20.83%."
+        "zh": "真实付费自由职业验收率（CAIS dashboard.safe.ai 与 remotelabor.ai 实时同步）：Opus 5.6 (Max) 52.92% (127/240) / Fable 5.2 41.25% / Gemini 4 Neon 23.33% / Opus 5.5 21.25% / GPT-6 Astra 20.83%（labs.scale.com 页面暂未同步 Opus 5.6）。",
+        "en": "Real paid freelance acceptance (live on CAIS dashboard.safe.ai & remotelabor.ai): Opus 5.6 (Max) 52.92% (127/240) / Fable 5.2 41.25% / Gemini 4 Neon 23.33% / Opus 5.5 21.25% / GPT-6 Astra 20.83% (labs.scale.com page pending Opus 5.6 sync)."
       }
     },
     {
@@ -542,6 +542,17 @@
         "zh": "2026 年 11 月底 OpenAI 年化营收约 $50B，同期 Anthropic 升至 $75–89B 区间。",
         "en": "OpenAI ended Nov 2026 around $50B annualized revenue while Anthropic rose to $75–89B."
       }
+    },
+    {
+      "id": 20,
+      "title": "Claude Opus 5.6 and Claude Sonnet 5.6 System Card",
+      "publisher": "Anthropic",
+      "date": "2026-12-21",
+      "url": "https://www.anthropic.com/document/claude-opus-5-6-sonnet-5-6-system-card",
+      "note": {
+        "zh": "§8.14.1 确认 Scale AI 对 Opus 5.6 (Max, 250k 压缩) 实测 RLI 达 52.9%（127/240，无回退且安全护栏零拦截）；§2.4.1 METR 评估暂未发布新的 TH1.1+TH2 50% 视界小时数。",
+        "en": "§8.14.1 confirms Scale AI evaluated Opus 5.6 (Max, 250k compaction) at 52.9% RLI (127/240, no fallback or blocks); §2.4.1 METR review reports no new TH1.1+TH2 50% horizon hours."
+      }
     }
   ],
   "scoreLog": [
@@ -576,6 +587,17 @@
       "note": {
         "zh": "GPT-Ada (Voyager) 刷新两项前沿基准：I1.1 ECI 174.7 → 177.4（177.39），I1.2 开放数学 30.9% → 36.8%（25/68）；主瓶颈维持 I2.2 / I5.2",
         "en": "GPT-Ada (Voyager) raised both frontier benchmarks: I1.1 ECI 174.7 → 177.4 (177.39), I1.2 Open Math 30.9% → 36.8% (25/68); bottlenecks remain I2.2 / I5.2"
+      }
+    },
+    {
+      "date": "2026-12-23",
+      "sGlobal": 50.68,
+      "sCog": 57.3,
+      "sPhys": 45.24,
+      "changed": true,
+      "note": {
+        "zh": "I4.1 RLI Top-3 均值 28.6% → 39.2%（Claude Opus 5.6 Max 52.92% 登顶 CAIS/remotelabor.ai 并获系统卡 §8.14.1 确认）；主瓶颈维持 I2.2 / I5.2",
+        "en": "I4.1 RLI top-3 mean 28.6% → 39.2% (Claude Opus 5.6 Max 52.92% live on CAIS/remotelabor.ai, confirmed in System Card §8.14.1); bottlenecks remain I2.2 / I5.2"
       }
     }
   ]
