@@ -1,5 +1,5 @@
 {
-  "baselineDate": "2026-12-23",
+  "baselineDate": "2026-12-24",
   "metaculusReference": {
     "medianRange": "2030–2033",
     "probBy2029": "~25%",
@@ -35,16 +35,16 @@
   },
   "indicators": {
     "I1.1": {
-      "low": 172.7,
-      "point": 177.4,
-      "high": 182.8,
+      "low": 172.6,
+      "point": 177.3,
+      "high": 182.7,
       "provenance": "M",
-      "displayValue": { "zh": "177.4 ECI", "en": "177.4 ECI" },
-      "ciDisplay": "172.7–182.8",
+      "displayValue": { "zh": "177.3 ECI", "en": "177.3 ECI" },
+      "ciDisplay": "172.6–182.7",
       "sourceIds": [4, 6],
       "definition": {
-        "zh": "基于项目反应理论（IRT）跨 40+ 基准拼接的前沿综合智能标尺，GPT-Ada (2026-12-21，Voyager 定向内测) 达 177.39（前代 GPT-6.3 Astra 为 174.75）。",
-        "en": "IRT composite across 40+ frontier evals; GPT-Ada (Voyager limited access) reached 177.39 on Dec 21, 2026 (prior GPT-6.3 Astra: 174.75)."
+        "zh": "基于项目反应理论（IRT）跨 40+ 基准拼接的前沿综合智能标尺；Epoch 于 2026-12-24 纳入 Claude Opus 5.6 (174.70)、Sonnet 5.6 (168.94) 与 Gemini Helium (166.72) 后重拟合，GPT-Ada (Voyager 内测) 由 177.39 微调至 177.25（GPT-6.3 Astra 174.66）。",
+        "en": "IRT composite across 40+ frontier evals; following Epoch's Dec 24, 2026 addition of Claude Opus 5.6 (174.70), Sonnet 5.6 (168.94), and Gemini Helium (166.72), the IRT refit puts GPT-Ada (Voyager limited access) at 177.25 (prior 177.39; GPT-6.3 Astra 174.66)."
       }
     },
     "I1.2": {
@@ -121,8 +121,8 @@
       "ciDisplay": "32.4–45.5%",
       "sourceIds": [10, 20],
       "definition": {
-        "zh": "CAIS / Scale AI 真实付费自由职业项目端到端客户验收率（n=240），延续 Top-3 模型均值口径：Claude Opus 5.6 (Max) 52.92% / Fable 5.2 (High) 41.25% / Gemini 4 Neon 23.33% = 39.2%（注：若按三大独立模型家族均值则为 32.4%，含 GPT-6 Astra 20.83%；Scale 页面尚未同步 Opus 5.6）。",
-        "en": "End-to-end client acceptance on paid freelance jobs (CAIS/Scale AI, n=240), keeping the top-3 models mean: Claude Opus 5.6 (Max) 52.92%, Fable 5.2 (High) 41.25%, Gemini 4 Neon 23.33% = 39.2% (top-3 distinct families incl. GPT-6 Astra 20.83% = 32.4%; Scale web leaderboard still pending Opus 5.6 sync)."
+        "zh": "CAIS / Scale AI 真实付费自由职业项目端到端客户验收率（n=240），延续 Top-3 模型均值口径：Claude Opus 5.6 (Max) 52.92% / Fable 5.2 (High) 41.25% / Gemini 4 Neon 23.33% = 39.2%（注：若按三大独立模型家族均值则为 32.4%，含 GPT-6 Astra 20.83%；Scale 页面已于 2026-12-24 同步 Opus 5.6）。",
+        "en": "End-to-end client acceptance on paid freelance jobs (CAIS/Scale AI, n=240), keeping the top-3 models mean: Claude Opus 5.6 (Max) 52.92%, Fable 5.2 (High) 41.25%, Gemini 4 Neon 23.33% = 39.2% (top-3 distinct families incl. GPT-6 Astra 20.83% = 32.4%; Scale web leaderboard synced Opus 5.6 as of Dec 24, 2026)."
       }
     },
     "I4.2": {
@@ -393,11 +393,11 @@
       "id": 6,
       "title": "Benchmarked Models & Epoch Capabilities Index (ECI) CSV",
       "publisher": "Epoch AI",
-      "date": "2026-12-21",
+      "date": "2026-12-24",
       "url": "https://epoch.ai/data/benchmarked_models.csv",
       "note": {
-        "zh": "ECI 前沿序列：GPT-4 121.6 → o3 147.0 → GPT-5.2 Pro 157.4 → GPT-6.3 Astra 174.75 → GPT-Ada 177.39（Voyager 定向内测）。",
-        "en": "ECI frontier series: GPT-4 121.6 → o3 147.0 → GPT-5.2 Pro 157.4 → GPT-6.3 Astra 174.75 → GPT-Ada 177.39 (Voyager limited access)."
+        "zh": "ECI 前沿序列（2026-12-24 重拟合）：GPT-Ada 177.25（CI 172.55–182.73，Voyager 内测）、Claude Opus 5.6 174.70（CI 169.98–180.18，新晋公开 API 第一）、GPT-6.3 Astra 174.66、Claude Fable 5.2 172.09、Claude Sonnet 5.6 168.94、Gemini Helium 166.72。",
+        "en": "ECI frontier series (Dec 24, 2026 refit): GPT-Ada 177.25 (CI 172.55–182.73, Voyager limited access), Claude Opus 5.6 174.70 (CI 169.98–180.18, new #1 public API), GPT-6.3 Astra 174.66, Claude Fable 5.2 172.09, Claude Sonnet 5.6 168.94, Gemini Helium 166.72."
       }
     },
     {
@@ -437,11 +437,11 @@
       "id": 10,
       "title": "Remote Labor Index (RLI) Leaderboard",
       "publisher": "Scale AI & CAIS",
-      "date": "2026-12-21",
+      "date": "2026-12-24",
       "url": "https://labs.scale.com/leaderboard/rli",
       "note": {
-        "zh": "真实付费自由职业验收率（CAIS dashboard.safe.ai 与 remotelabor.ai 实时同步）：Opus 5.6 (Max) 52.92% (127/240) / Fable 5.2 41.25% / Gemini 4 Neon 23.33% / Opus 5.5 21.25% / GPT-6 Astra 20.83%（labs.scale.com 页面暂未同步 Opus 5.6）。",
-        "en": "Real paid freelance acceptance (live on CAIS dashboard.safe.ai & remotelabor.ai): Opus 5.6 (Max) 52.92% (127/240) / Fable 5.2 41.25% / Gemini 4 Neon 23.33% / Opus 5.5 21.25% / GPT-6 Astra 20.83% (labs.scale.com page pending Opus 5.6 sync)."
+        "zh": "真实付费自由职业验收率（Scale 页面与 CAIS dashboard.safe.ai 均已同步）：Opus 5.6 (Max) 52.92% (127/240) / Fable 5.2 41.25% / Gemini 4 Neon 23.33% / Opus 5.5 21.25% / GPT-6 Astra 20.83%（Epoch rli.csv 镜像仍停留在 Fable 5.2 41.25%）。",
+        "en": "Real paid freelance acceptance (synced on both Scale web leaderboard & CAIS dashboard.safe.ai): Opus 5.6 (Max) 52.92% (127/240) / Fable 5.2 41.25% / Gemini 4 Neon 23.33% / Opus 5.5 21.25% / GPT-6 Astra 20.83% (Epoch rli.csv mirror still at Fable 5.2 41.25%)."
       }
     },
     {
@@ -598,6 +598,17 @@
       "note": {
         "zh": "I4.1 RLI Top-3 均值 28.6% → 39.2%（Claude Opus 5.6 Max 52.92% 登顶 CAIS/remotelabor.ai 并获系统卡 §8.14.1 确认）；主瓶颈维持 I2.2 / I5.2",
         "en": "I4.1 RLI top-3 mean 28.6% → 39.2% (Claude Opus 5.6 Max 52.92% live on CAIS/remotelabor.ai, confirmed in System Card §8.14.1); bottlenecks remain I2.2 / I5.2"
+      }
+    },
+    {
+      "date": "2026-12-24",
+      "sGlobal": 50.67,
+      "sCog": 57.29,
+      "sPhys": 45.24,
+      "changed": true,
+      "note": {
+        "zh": "Epoch ECI 纳入 Claude Opus 5.6 (174.70)、Sonnet 5.6 (168.94) 与 Gemini Helium (166.72) 后 IRT 重拟合，I1.1 榜首 GPT-Ada 177.39 → 177.25（CI 172.6–182.7）；Scale AI RLI 页面亦同步 Opus 5.6 (52.9%)；主瓶颈维持 I2.2 / I5.2",
+        "en": "Epoch ECI added Claude Opus 5.6 (174.70), Sonnet 5.6 (168.94), and Gemini Helium (166.72), refitting I1.1 leader GPT-Ada 177.39 → 177.25 (CI 172.6–182.7); Scale AI RLI web page also synced Opus 5.6 (52.9%); bottlenecks remain I2.2 / I5.2"
       }
     }
   ]
