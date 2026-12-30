@@ -1,5 +1,5 @@
 {
-  "baselineDate": "2026-12-24",
+  "baselineDate": "2026-12-30",
   "metaculusReference": {
     "medianRange": "2030–2033",
     "probBy2029": "~25%",
@@ -35,16 +35,16 @@
   },
   "indicators": {
     "I1.1": {
-      "low": 172.6,
-      "point": 177.3,
-      "high": 182.7,
+      "low": 172.9,
+      "point": 177.7,
+      "high": 182.9,
       "provenance": "M",
-      "displayValue": { "zh": "177.3 ECI", "en": "177.3 ECI" },
-      "ciDisplay": "172.6–182.7",
+      "displayValue": { "zh": "177.7 ECI", "en": "177.7 ECI" },
+      "ciDisplay": "172.9–182.9",
       "sourceIds": [4, 6],
       "definition": {
-        "zh": "基于项目反应理论（IRT）跨 40+ 基准拼接的前沿综合智能标尺；Epoch 于 2026-12-24 纳入 Claude Opus 5.6 (174.70)、Sonnet 5.6 (168.94) 与 Gemini Helium (166.72) 后重拟合，GPT-Ada (Voyager 内测) 由 177.39 微调至 177.25（GPT-6.3 Astra 174.66）。",
-        "en": "IRT composite across 40+ frontier evals; following Epoch's Dec 24, 2026 addition of Claude Opus 5.6 (174.70), Sonnet 5.6 (168.94), and Gemini Helium (166.72), the IRT refit puts GPT-Ada (Voyager limited access) at 177.25 (prior 177.39; GPT-6.3 Astra 174.66)."
+        "zh": "基于项目反应理论（IRT）跨 40+ 基准拼接的前沿综合智能标尺。Epoch 2026-12-30 更新：榜首仍是限量开放的 GPT-Ada（177.25 → 177.67），公开 API 模型中 Claude Opus 5.6 领先（176.46），其次为 GPT-6.3 Astra（174.50）。",
+        "en": "IRT composite across 40+ frontier evaluations. In Epoch's Dec 30, 2026 update, limited-access GPT-Ada remains first (177.25 → 177.67). Claude Opus 5.6 leads public API models (176.46), followed by GPT-6.3 Astra (174.50)."
       }
     },
     "I1.2": {
@@ -391,13 +391,13 @@
     },
     {
       "id": 6,
-      "title": "Benchmarked Models & Epoch Capabilities Index (ECI) CSV",
+      "title": "Epoch Capabilities Index (ECI) Scores CSV",
       "publisher": "Epoch AI",
-      "date": "2026-12-24",
-      "url": "https://epoch.ai/data/benchmarked_models.csv",
+      "date": "2026-12-30",
+      "url": "https://epoch.ai/data/eci_scores.csv",
       "note": {
-        "zh": "ECI 前沿序列（2026-12-24 重拟合）：GPT-Ada 177.25（CI 172.55–182.73，Voyager 内测）、Claude Opus 5.6 174.70（CI 169.98–180.18，新晋公开 API 第一）、GPT-6.3 Astra 174.66、Claude Fable 5.2 172.09、Claude Sonnet 5.6 168.94、Gemini Helium 166.72。",
-        "en": "ECI frontier series (Dec 24, 2026 refit): GPT-Ada 177.25 (CI 172.55–182.73, Voyager limited access), Claude Opus 5.6 174.70 (CI 169.98–180.18, new #1 public API), GPT-6.3 Astra 174.66, Claude Fable 5.2 172.09, Claude Sonnet 5.6 168.94, Gemini Helium 166.72."
+        "zh": "ECI 数据更新：GPT-Ada 177.67（CI 172.86–182.86，限量开放）、Claude Opus 5.6 176.46（CI 171.72–181.76，公开 API 第一）、GPT-6.3 Astra 174.50、Claude Fable 5.2 172.61。",
+        "en": "ECI data update: GPT-Ada 177.67 (CI 172.86–182.86, limited access), Claude Opus 5.6 176.46 (CI 171.72–181.76, top public API), GPT-6.3 Astra 174.50, and Claude Fable 5.2 172.61."
       }
     },
     {
@@ -609,6 +609,17 @@
       "note": {
         "zh": "Epoch ECI 纳入 Claude Opus 5.6 (174.70)、Sonnet 5.6 (168.94) 与 Gemini Helium (166.72) 后 IRT 重拟合，I1.1 榜首 GPT-Ada 177.39 → 177.25（CI 172.6–182.7）；Scale AI RLI 页面亦同步 Opus 5.6 (52.9%)；主瓶颈维持 I2.2 / I5.2",
         "en": "Epoch ECI added Claude Opus 5.6 (174.70), Sonnet 5.6 (168.94), and Gemini Helium (166.72), refitting I1.1 leader GPT-Ada 177.39 → 177.25 (CI 172.6–182.7); Scale AI RLI web page also synced Opus 5.6 (52.9%); bottlenecks remain I2.2 / I5.2"
+      }
+    },
+    {
+      "date": "2026-12-30",
+      "sGlobal": 50.69,
+      "sCog": 57.33,
+      "sPhys": 45.24,
+      "changed": true,
+      "note": {
+        "zh": "Epoch 更新 I1.1：GPT-Ada ECI 177.25 → 177.67（CI 172.86–182.86）；Claude Opus 5.6 仍是公开 API 第一（174.70 → 176.46）。",
+        "en": "Epoch updated I1.1: GPT-Ada ECI 177.25 → 177.67 (CI 172.86–182.86); Claude Opus 5.6 remains the top public API model (174.70 → 176.46)."
       }
     }
   ]
